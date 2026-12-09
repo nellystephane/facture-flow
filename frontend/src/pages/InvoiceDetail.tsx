@@ -453,7 +453,8 @@ export default function InvoiceDetail() {
               {reste > 0 && <div className="flex justify-between"><span className="text-[#d9524d] font-medium">Reste à payer</span><span className="font-bold text-[#d9524d]">{formatFCFA(reste)}</span></div>}
             </div>
 
-            {/* Paramètres fiscaux distincts des données commerciales */}
+            {invoice.modeFacturation === 'normalisee' && (<>
+            {/* Données fiscales liées au même document normalisé, jamais ajoutées après création commerciale */}
             <div className="mt-5 pt-5 border-t border-gray-100 dark:border-white/10">
               <h3 className="font-bold text-[#0a0a0c] dark:text-white flex items-center gap-2 mb-2"><ShieldCheck size={17} /> Préparation fiscale</h3>
               <p className="text-xs text-gray-500 dark:text-gray-400 mb-3">Ces informations servent à préparer la déclaration DGI ; elles ne font pas partie de la saisie commerciale habituelle. Enregistrez-les et contrôlez le total avant de lancer un test.</p>
@@ -520,6 +521,7 @@ export default function InvoiceDetail() {
               {['unknown', 'pending_confirmation', 'confirming', 'cancelling'].includes(invoice.fiscalisation?.status || '') && <div className="space-y-2"><p className="text-sm text-amber-700 dark:text-amber-400">{invoice.fiscalisation?.status === 'pending_confirmation' ? 'Vérifiez que la demande est toujours en attente avant de confirmer.' : 'Résultat incertain ou opération en cours. Ne renvoyez pas cette facture ; vérifiez son état auprès de la DGI.'}</p>{invoice.fiscalisation?.uid ? <button onClick={handleRefreshEmecefStatus} disabled={emecefBusy} className="btn-ghost w-full justify-center">{emecefBusy ? <Loader2 size={15} className="animate-spin" /> : <ShieldCheck size={15} />} Vérifier l’état auprès de la DGI</button> : <p className="text-xs text-red-600">Aucun UID DGI n’a été enregistré. Vérifiez les demandes récentes dans Swagger ou auprès de la DGI avant toute nouvelle tentative.</p>}{['unknown', 'confirming', 'cancelling'].includes(invoice.fiscalisation?.status || '') && <button onClick={handleResetEmecef} disabled={emecefBusy} className="btn-ghost w-full justify-center">Réinitialiser après vérification auprès de la DGI</button>}</div>}
             </div>
 
+            </>)}
             {/* Annulation — seule transition de statut manuelle : tout le
                 reste (envoyée, vue, payée, en retard) découle d'une action
                 réelle (envoi effectif, ouverture du lien client, paiement,

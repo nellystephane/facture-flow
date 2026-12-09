@@ -14,7 +14,7 @@ import { usePermissions } from '../contexts/PermissionsContext';
 import DeviseField from '../components/DeviseField';
 import TemplatePicker from '../components/TemplatePicker';
 import { formatFCFA as formatBase, todayISO, addDays, deviseInfo, totalHT, totalTTC, apiError } from '../utils/format';
-import { getEmecefOptions, type EmecefOptions } from '../api/emecef';
+import { getEmecefOptions, prepareEmecefInvoice, type EmecefOptions } from '../api/emecef';
 
 export default function InvoiceForm() {
   const { id } = useParams();
@@ -33,6 +33,9 @@ export default function InvoiceForm() {
   const [emecefOptions, setEmecefOptions] = useState<EmecefOptions | null>(null);
   const [emecefOptionsError, setEmecefOptionsError] = useState('');
   const [loadingFiscalOptions, setLoadingFiscalOptions] = useState(false);
+  const [emecefInvoiceType, setEmecefInvoiceType] = useState<'FV' | 'FA' | 'EV' | 'EA'>('FV');
+  const [emecefPaymentType, setEmecefPaymentType] = useState('ESPECES');
+  const [emecefReference, setEmecefReference] = useState('');
 
   const [form, setForm] = useState<{
     client: string; objet: string; dateEmission: string; dateEcheance: string;
@@ -94,6 +97,8 @@ export default function InvoiceForm() {
     if (form.modeFacturation !== 'normalisee' || emecefOptions || loading) return;
     getEmecefOptions().then((response) => {
       setEmecefOptions(response.data);
+      const firstPayment = response.data.paymentTypes?.map((o) => typeof o === 'string' ? o : (o.type || o.code || o.name || o.value || '')).find(Boolean);
+      if (firstPayment) setEmecefPaymentType(String(firstPayment).toUpperCase());
       setForm((current) => ({ ...current, items: current.items.map((item) => item.taxGroup && item.taxRate == null
         ? { ...item, taxRate: Number(response.data.taxGroups?.[item.taxGroup.toLowerCase()] ?? 0) }
         : item) }));
@@ -117,6 +122,8 @@ export default function InvoiceForm() {
       const response = await getEmecefOptions();
       const options = response.data;
       setEmecefOptions(options);
+      const firstPayment = options.paymentTypes?.map((o) => typeof o === 'string' ? o : (o.type || o.code || o.name || o.value || '')).find(Boolean);
+      if (firstPayment) setEmecefPaymentType(String(firstPayment).toUpperCase());
       const firstGroup = ['a','b','c','d','e','f'].find((key) => options.taxGroups?.[key] !== undefined)?.toUpperCase() as Item['taxGroup'];
       if (!firstGroup) throw new Error('La DGI ne retourne aucun groupe fiscal exploitable.');
       setForm((f) => ({ ...f, modeFacturation: mode, items: f.items.map((item) => {
@@ -163,6 +170,7 @@ export default function InvoiceForm() {
     if (form.modeFacturation === 'normalisee' && form.items.some((i) => !i.taxGroup || !Number.isFinite(Number(i.taxRate)))) { toast('Sélectionnez un groupe fiscal DGI pour chaque ligne.', 'error'); return; }
     if (form.modeFacturation === 'normalisee' && form.remise > 0) { toast('La remise globale n’est pas prise en charge dans le parcours e-MECeF.', 'error'); return; }
     if (form.modeFacturation === 'normalisee' && form.devise !== 'XOF') { toast('Une facture normalisée e-MECeF doit être libellée en FCFA (XOF).', 'error'); return; }
+    if (form.modeFacturation === 'normalisee' && ['FA', 'EA'].includes(emecefInvoiceType) && !/^[A-Za-z0-9-]{24,27}$/.test(emecefReference.trim())) { toast('Pour un avoir FA/EA, saisissez la référence MECeF/DGI originale de 24 caractères.', 'error'); return; }
     setSaving(true);
     try {
       // Le statut n'est jamais envoyé ici : il reflète toujours une action
@@ -178,13 +186,24 @@ export default function InvoiceForm() {
         invoiceId = res.data._id;
       }
 
-      if (envoyerAussi && invoiceId) {
-        try {
-          await sendInvoiceEmail(invoiceId);
-          toast('Facture enregistrée et envoyée par email');
-        } catch (err) {
-          toast(`Facture enregistrée, mais l'envoi a échoué : ${apiError(err)}`, 'error');
+      if (form.modeFacturation === 'normalisee' && invoiceId) {
+        if (!emecefOptions) throw new Error('Les options DGI ne sont pas disponibles. Rechargez les options fiscales avant de créer la facture.');
+        // Une facture normalisée n'est jamais envoyée au client avant confirmation DGI.
+        const fiscal = await prepareEmecefInvoice(invoiceId, {
+          paymentType: emecefPaymentType,
+          priceBasis: 'HT',
+          invoiceType: emecefInvoiceType,
+          reference: emecefReference.trim(),
+          autoConfirm: true,
+        });
+        if (fiscal.data.status !== 'confirmed') {
+          throw new Error(fiscal.data.message || 'La DGI n’a pas confirmé la facture. Aucun document n’a été envoyé au client. Vérifiez son état dans le suivi e-MECeF.');
         }
+        await sendInvoiceEmail(invoiceId);
+        toast('Facture normalisée confirmée par la DGI et envoyée au client avec son QR code.');
+      } else if (envoyerAussi && invoiceId) {
+        await sendInvoiceEmail(invoiceId);
+        toast('Facture enregistrée et envoyée par email');
       } else {
         toast(isEdit ? 'Facture mise à jour' : 'Facture enregistrée — en attente d\'envoi');
       }
@@ -214,7 +233,7 @@ export default function InvoiceForm() {
       />
 
       <div className="glass-card p-5 mb-5 space-y-3">
-        <div><p className="font-semibold text-[#0a0a0c] dark:text-white">Quel type de facture souhaitez-vous créer ?</p><p className="text-xs text-gray-500 mt-1">Ce choix adapte les champs et les calculs dès la création. Il ne déclenche jamais seul une transmission à la DGI.</p></div>
+        <div><p className="font-semibold text-[#0a0a0c] dark:text-white">Quel type de facture souhaitez-vous créer ?</p><p className="text-xs text-gray-500 mt-1">Ce choix adapte les champs et les calculs dès la création. Une facture normalisée est transmise à la DGI avant tout envoi au client.</p></div>
         <div className="grid sm:grid-cols-2 gap-3">
           <button type="button" onClick={() => changeInvoiceMode('commerciale')} className={`text-left rounded-xl border p-4 transition-soft ${form.modeFacturation === 'commerciale' ? 'border-[#d9524d] bg-[#d9524d]/5' : 'border-gray-200 dark:border-white/10'}`}>
             <p className="font-semibold text-sm">Facture commerciale classique</p><p className="text-xs text-gray-500 mt-1">TVA globale, usage commercial habituel, sans préparation e-MECeF intégrée.</p>
@@ -223,7 +242,16 @@ export default function InvoiceForm() {
             <p className="font-semibold text-sm">Facture normalisée e-MECeF</p><p className="text-xs text-gray-500 mt-1">Groupes fiscaux par article, taux DGI et préparation fiscale dès la saisie.</p>
           </button>
         </div>
-        {form.modeFacturation === 'normalisee' && <p className="text-xs text-emerald-700 dark:text-emerald-300">Options fiscales chargées depuis la DGI. L'émission fiscale restera une action séparée après enregistrement.</p>}
+        {form.modeFacturation === 'normalisee' && <div className="grid sm:grid-cols-2 gap-3 pt-2">
+          <div><label className="field-label">Type de facture DGI</label><select className="field" value={emecefInvoiceType} onChange={(e) => setEmecefInvoiceType(e.target.value as 'FV' | 'FA' | 'EV' | 'EA')}>
+            {(emecefOptions?.invoiceTypes || []).map((o) => { const v = typeof o === 'string' ? o : (o.type || o.code || o.name || o.value || ''); const code = String(v).toUpperCase(); return <option key={code} value={code}>{code}</option>; })}
+          </select></div>
+          <div><label className="field-label">Moyen de paiement DGI</label><select className="field" value={emecefPaymentType} onChange={(e) => setEmecefPaymentType(e.target.value)}>
+            {(emecefOptions?.paymentTypes || []).map((o) => { const v = typeof o === 'string' ? o : (o.type || o.code || o.name || o.value || ''); const code = String(v).toUpperCase(); return <option key={code} value={code}>{code}</option>; })}
+          </select></div>
+          {['FA', 'EA'].includes(emecefInvoiceType) && <div className="sm:col-span-2"><label className="field-label">Code MECeF/DGI de la facture originale *</label><input className="field" value={emecefReference} onChange={(e) => setEmecefReference(e.target.value)} placeholder="Référence de 24 caractères" maxLength={27} /></div>}
+          <p className="text-xs text-emerald-700 dark:text-emerald-300 sm:col-span-2">À la validation, Oryxa transmettra cette facture à la DGI, attendra la confirmation et le QR code, puis enverra uniquement le PDF normalisé au client.</p>
+        </div>}
         {emecefOptionsError && <p className="text-xs text-red-600">{emecefOptionsError}</p>}
       </div>
       <form onSubmit={(e) => handleSubmit(e)} className="grid lg:grid-cols-3 gap-6 animate-fade-up">
@@ -384,11 +412,11 @@ export default function InvoiceForm() {
               <button type="button" onClick={(e) => handleSubmit(e as unknown as React.FormEvent, true)}
                 className="btn-primary w-full justify-center" disabled={saving}>
                 {saving && <span className="spinner" style={{ width: 16, height: 16 }} />}
-                <Send size={18} /> Enregistrer & envoyer par email
+                <Send size={18} /> {form.modeFacturation === 'normalisee' ? 'Fiscaliser DGI & envoyer au client' : 'Enregistrer & envoyer par email'}
               </button>
               <button type="button" onClick={(e) => handleSubmit(e as unknown as React.FormEvent, false)}
                 className="btn-ghost w-full justify-center" disabled={saving}>
-                <Save size={16} /> {isEdit ? 'Enregistrer sans email' : "Enregistrer — email ultérieur"}
+                <Save size={16} /> {form.modeFacturation === 'normalisee' ? 'Fiscaliser et finaliser la facture' : (isEdit ? 'Enregistrer sans email' : "Enregistrer — email ultérieur")}
               </button>
             </div>
           </div>

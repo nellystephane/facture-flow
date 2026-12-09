@@ -421,6 +421,19 @@ exports.createFromService = asyncHandler(async (req, res) => {
 exports.sendInvoiceEmail = asyncHandler(async (req, res) => {
   const invoice = await Invoice.findOne({ _id: req.params.id, owner: req.userId }).populate('client');
   if (!invoice) return res.status(404).json({ message: 'Facture introuvable' });
+  // Garde-fou absolu : aucune facture du parcours normalisé ne peut partir
+  // au client avant confirmation DGI et récupération du QR code.
+  if (invoice.modeFacturation === 'normalisee' && (
+    invoice.fiscalisation?.status !== 'confirmed' ||
+    !invoice.fiscalisation?.codeMECeFDGI ||
+    !invoice.fiscalisation?.qrCode
+  )) {
+    return res.status(409).json({
+      message: 'Envoi bloqué : la facture normalisée doit d’abord être confirmée par la DGI et disposer de son code MECeF et de son QR code.',
+      code: 'EMECEF_CONFIRMATION_REQUIRED',
+      fiscalisationStatus: invoice.fiscalisation?.status || 'non_emise',
+    });
+  }
   if (!invoice.client?.email) {
     return res.status(400).json({ message: "Ce client n'a pas d'adresse email enregistrée." });
   }

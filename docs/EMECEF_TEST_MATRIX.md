@@ -94,3 +94,16 @@ Cette correction privilégie la cohérence des montants : elle peut refuser cert
 ## Mise à jour du 20 novembre 2026 — mode normalisé à la création
 
 Le formulaire distingue désormais `commerciale` et `normalisee`. En mode normalisé, les groupes et taux sont chargés depuis les options DGI, les paramètres sont saisis par ligne et le calcul TTC est fait ligne par ligne. Le test mixte A/B 2 × 1 000 FCFA + 3 × 1 000 FCFA à 18 % est attendu à 5 540 FCFA. La taxe spécifique reste distincte et facultative ; elle n'est pas déduite automatiquement du groupe fiscal. Voir `IMPLEMENTATION_MODE_FACTURE_NORMALISEE.md`. Les tests locaux ajoutés ne remplacent pas les essais réels DGI et la validation écrite.
+
+## Non-régression test 3 — total et envoi unique
+
+| Contrôle | Valeur attendue |
+|---|---:|
+| Total HT | 5 000 FCFA |
+| TVA groupe A (2 × 1 000 à 0 %) | 0 FCFA |
+| TVA groupe B (3 × 1 000 à 18 %) | 540 FCFA |
+| Total TTC Oryxa | 5 540 FCFA |
+| Montant du paiement transmis à la DGI | 5 540 FCFA |
+| Total DGI avant confirmation | 5 540 FCFA exactement |
+| Envoi client avant confirmation et QR | Interdit |
+| PDF envoyé après confirmation | Un seul PDF normalisé avec QR DGI |

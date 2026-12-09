@@ -36,3 +36,7 @@ Dans le code source de cette archive, aucune occurrence de la route `activer-esp
 - Frontend : `cd frontend && npm ci && npm run typecheck && npm run build`
 - Renseigner les variables d'environnement depuis `backend/.env.example` et configurer `EMECEF_ENCRYPTION_KEY` avec 32 octets aléatoires encodés en hexadécimal.
 - Ne jamais intégrer de jeton DGI réel dans l'archive ou dans le dépôt.
+
+## Correctif de flux et total (livraison suivante)
+
+Voir `CORRECTION_TEST3_ET_ENVOI_DGI.md` pour le correctif du test 3 (5 540 FCFA), le verrou d'envoi client avant confirmation DGI et le parcours de transmission immédiate depuis le formulaire de création.

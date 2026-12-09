@@ -200,6 +200,12 @@ exports.prepareInvoice = asyncHandler(async (req, res) => {
   const { taxGroup, paymentType, priceBasis, invoiceType = 'FV', aib = '', reference = '', autoConfirm = true } = req.body || {};
   const invoice = await Invoice.findOne({ _id: req.params.id, owner: req.userId }).populate('client');
   if (!invoice) return res.status(404).json({ message: 'Facture introuvable.' });
+  if (invoice.modeFacturation !== 'normalisee') {
+    return res.status(409).json({
+      message: 'Cette facture a été créée en mode commercial. Pour éviter qu’une facture de 5 000 FCFA soit fiscalisée à 5 540 FCFA, créez-la dès le départ en mode « Facture normalisée e-MECeF » avec les groupes fiscaux et taux DGI sur chaque ligne.',
+      code: 'EMECEF_REQUIRES_NORMALIZED_INVOICE',
+    });
+  }
   if (normalizeDevise(invoice.devise) !== 'XOF') return res.status(400).json({ message: 'La normalisation e-MECeF (DGI) est possible uniquement pour les factures en FCFA.' });
   const currentStatus = invoice.fiscalisation?.status || 'non_emise';
   if (['submitting', 'confirming', 'cancelling', 'pending_confirmation', 'confirmed', 'unknown'].includes(currentStatus)) {

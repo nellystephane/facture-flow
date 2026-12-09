@@ -157,3 +157,19 @@ test('la TVA du groupe B n’est pas envoyée comme taxe spécifique', () => {
   expect(result.payload.items[0].taxSpecific).toBeUndefined();
   expect(result.expectedTotal).toBe(3540);
 });
+
+test('test 3 : le total normalisé Oryxa reste à 5 540 FCFA avant confirmation DGI', () => {
+  const { computeInvoiceTotals } = require('../utils/invoiceTotals');
+  const invoice = {
+    modeFacturation: 'normalisee', devise: 'XOF', remise: 0,
+    items: [
+      { description: 'Article exonéré', quantite: 2, prixUnitaire: 1000, taxGroup: 'A', taxRate: 0, taxSpecific: 0 },
+      { description: 'Article taxable', quantite: 3, prixUnitaire: 1000, taxGroup: 'B', taxRate: 18, taxSpecific: 0 },
+    ],
+  };
+  const totals = computeInvoiceTotals(invoice);
+  expect(totals.totalHT).toBe(5000);
+  expect(totals.montantTva).toBe(540);
+  expect(totals.totalTTC).toBe(5540);
+  expect(totals.totalDu).toBe(5540);
+});
