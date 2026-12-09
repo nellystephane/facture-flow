@@ -31,3 +31,18 @@ Un test unitaire vérifie désormais le calcul de 5 540 FCFA à partir des ligne
 - Les deux composants TSX modifiés ont passé la transpilation syntaxique TypeScript.
 - Les tests Jest et le build/typecheck complet frontend n'ont pas pu être exécutés dans cet environnement : les dépendances npm ne sont pas disponibles localement et l'installation a expiré / échoué hors cache.
 - Le succès d'une transmission réelle dépend toujours des identifiants, options, réponses et disponibilité de la plateforme DGI de test.
+
+
+## Correctif complémentaire — mode normalisé non persisté (capture utilisateur)
+
+La capture de test montrait que le formulaire était utilisé comme facture normalisée, mais que `prepareInvoice` recevait une facture enregistrée avec `modeFacturation = commerciale`. Le message affiché provenait du garde-fou serveur de `fiscalisationController.prepareInvoice` (HTTP 409 `EMECEF_REQUIRES_NORMALIZED_INVOICE`).
+
+Correctifs frontend ajoutés :
+- Après création ou modification, vérifier la valeur `modeFacturation` renvoyée par le serveur.
+- Si le serveur n'a pas persisté `normalisee`, arrêter le flux avant tout appel DGI et avant tout envoi client, avec un message signalant explicitement le déploiement backend à vérifier.
+- En mode normalisé, ne montrer qu'un seul bouton d'émission DGI + envoi client après confirmation. Le second bouton « fiscaliser et finaliser » a été retiré de ce mode afin d'éviter deux actions concurrentes.
+
+Diagnostic de déploiement :
+- Le formulaire envoie déjà `modeFacturation` dans le corps de `POST /api/invoices`.
+- Le contrôleur de cette archive autorise ce champ et le modèle MongoDB le définit.
+- Si l'application hébergée continue de retourner `commerciale`, le frontend et le backend réellement déployés ne correspondent pas à cette archive, ou l'API cible n'est pas le backend mis à jour. Déployer le dossier `backend` de cette archive sur le service API et vérifier `VITE_API_URL` côté frontend.

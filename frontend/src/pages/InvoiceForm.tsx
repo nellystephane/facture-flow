@@ -180,10 +180,18 @@ export default function InvoiceForm() {
       void statut;
       let invoiceId = id;
       if (isEdit) {
-        await updateInvoice(id!, payload);
+        const res = await updateInvoice(id!, payload);
+        if (form.modeFacturation === 'normalisee' && res.data.modeFacturation !== 'normalisee') {
+          throw new Error('Le serveur n’a pas enregistré le mode « Facture normalisée ». Aucun envoi DGI ni envoi client effectué. Vérifiez le déploiement du backend.');
+        }
       } else {
         const res = await createInvoice(payload);
         invoiceId = res.data._id;
+        // Contrôle de persistance : ne jamais appeler la DGI si le backend
+        // a remplacé/ignoré le mode normalisé demandé par le formulaire.
+        if (form.modeFacturation === 'normalisee' && res.data.modeFacturation !== 'normalisee') {
+          throw new Error('Oryxa a reçu le choix « Facture normalisée », mais le serveur a enregistré « commerciale ». Aucun envoi DGI ni envoi client effectué. Le backend déployé doit être mis à jour.');
+        }
       }
 
       if (form.modeFacturation === 'normalisee' && invoiceId) {
@@ -414,10 +422,12 @@ export default function InvoiceForm() {
                 {saving && <span className="spinner" style={{ width: 16, height: 16 }} />}
                 <Send size={18} /> {form.modeFacturation === 'normalisee' ? 'Fiscaliser DGI & envoyer au client' : 'Enregistrer & envoyer par email'}
               </button>
-              <button type="button" onClick={(e) => handleSubmit(e as unknown as React.FormEvent, false)}
-                className="btn-ghost w-full justify-center" disabled={saving}>
-                <Save size={16} /> {form.modeFacturation === 'normalisee' ? 'Fiscaliser et finaliser la facture' : (isEdit ? 'Enregistrer sans email' : "Enregistrer — email ultérieur")}
-              </button>
+              {form.modeFacturation === 'commerciale' && (
+                <button type="button" onClick={(e) => handleSubmit(e as unknown as React.FormEvent, false)}
+                  className="btn-ghost w-full justify-center" disabled={saving}>
+                  <Save size={16} /> {isEdit ? 'Enregistrer sans email' : 'Enregistrer — email ultérieur'}
+                </button>
+              )}
             </div>
           </div>
         </div>
