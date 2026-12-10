@@ -32,10 +32,15 @@ const app = express();
 app.set('trust proxy', 1);
 app.use(helmet());
 
-const allowedOrigins = (process.env.CLIENT_URL || 'http://localhost:5173')
+// Origine GitHub Pages officielle d'Oryxa. Elle reste autorisée même si
+// CLIENT_URL a été oublié ou mal renseigné sur Render ; les autres origines
+// doivent toujours être explicitement ajoutées dans CLIENT_URL.
+const productionOrigins = ['https://nellystephane.github.io'];
+const configuredOrigins = (process.env.CLIENT_URL || 'http://localhost:5173')
   .split(',')
   .map((o) => o.trim().replace(/\/$/, ''))
   .filter(Boolean);
+const allowedOrigins = [...new Set([...configuredOrigins, ...productionOrigins])];
 
 console.log('CORS — origines autorisées :', allowedOrigins);
 

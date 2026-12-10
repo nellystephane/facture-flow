@@ -77,3 +77,8 @@ Aucun mode de simulation n'est utilisé par le code financier.
 L'espace utilisateur contient une rubrique **Support** permettant d'ouvrir et de suivre des demandes. Les demandes sont enregistrées dans MongoDB et apparaissent dans **Admin Oryxa > Support**, avec un compteur des nouveaux messages sur le tableau de bord administrateur.
 
 Par défaut, les notifications email sont envoyées à `contact@emgdigitalsolutions.bj`. Cette adresse peut être remplacée avec `SUPPORT_EMAIL`. L'envoi email nécessite la configuration SMTP/Brevo déjà utilisée par Oryxa.
+
+
+### Origine frontend autorisée (CORS)
+
+Pour le déploiement GitHub Pages actuel, l'origine frontend est `https://nellystephane.github.io` (sans `/facture-flow`). Le backend l'autorise explicitement. Sur Render, conservez aussi cette origine dans `CLIENT_URL`, par exemple `https://nellystephane.github.io`. Ne mettez pas le chemin du dépôt dans `CLIENT_URL`.
