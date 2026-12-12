@@ -5,6 +5,12 @@ const itemSchema = z.object({
   quantite: positiveNumber('La quantité'),
   prixUnitaire: nonNegativeNumber('Le prix unitaire'),
   taxGroup: z.enum(['A', 'B', 'C', 'D', 'E', 'F']).nullable().optional(),
+  // Taux DGI du groupe fiscal de la ligne. Sans ce champ, Zod le supprimait (.strip())
+  // et la TVA par ligne était perdue : 5 540 FCFA devenaient 5 000 FCFA.
+  taxRate: z.preprocess(
+    (val) => (val === null || val === '' ? undefined : val),
+    z.coerce.number({ invalid_type_error: 'Le taux fiscal doit être un nombre.' }).min(0, 'Le taux fiscal ne peut pas être négatif.').max(100, 'Le taux fiscal ne peut pas dépasser 100%.').optional()
+  ),
   taxSpecific: nonNegativeNumber('La taxe spécifique').optional().default(0),
   originalPrice: positiveNumber('Le prix d’origine').nullable().optional(),
   priceModification: optionalText(100),
@@ -22,6 +28,9 @@ const invoiceBase = {
   dateEmission: optionalIsoDate,
   dateEcheance: optionalIsoDate,
   items: z.array(itemSchema).min(1, 'Au moins un article est requis.'),
+  // Mode choisi dans le formulaire. Sans ce champ, Zod le supprimait et la facture
+  // normalisée était enregistrée comme commerciale (défaut du modèle).
+  modeFacturation: z.enum(['commerciale', 'normalisee']).optional(),
   remise: nonNegativeNumber('La remise').optional().default(0),
   tva: nonNegativeNumber('La TVA').max(100, 'La TVA ne peut pas dépasser 100%.').optional().default(0),
   notes: optionalText(2000),

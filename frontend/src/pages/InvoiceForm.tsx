@@ -28,6 +28,9 @@ export default function InvoiceForm() {
   const [services, setServices] = useState<Service[]>([]);
   const [loading, setLoading] = useState(isEdit);
   const [saving, setSaving] = useState(false);
+  // Facture déjà créée lors d'une tentative précédente : un nouveau clic la met à jour
+  // au lieu d'en créer une seconde (pas de doublon ni de numéro consommé).
+  const [createdId, setCreatedId] = useState<string | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [previewing, setPreviewing] = useState(false);
   const [emecefOptions, setEmecefOptions] = useState<EmecefOptions | null>(null);
@@ -178,15 +181,16 @@ export default function InvoiceForm() {
       // formulaire — une facture "envoyée" doit avoir été réellement envoyée.
       const { statut, ...payload } = form;
       void statut;
-      let invoiceId = id;
-      if (isEdit) {
-        const res = await updateInvoice(id!, payload);
+      let invoiceId = id || createdId || undefined;
+      if (invoiceId) {
+        const res = await updateInvoice(invoiceId, payload);
         if (form.modeFacturation === 'normalisee' && res.data.modeFacturation !== 'normalisee') {
           throw new Error('Le serveur n’a pas enregistré le mode « Facture normalisée ». Aucun envoi DGI ni envoi client effectué. Vérifiez le déploiement du backend.');
         }
       } else {
         const res = await createInvoice(payload);
         invoiceId = res.data._id;
+        setCreatedId(res.data._id);
         // Contrôle de persistance : ne jamais appeler la DGI si le backend
         // a remplacé/ignoré le mode normalisé demandé par le formulaire.
         if (form.modeFacturation === 'normalisee' && res.data.modeFacturation !== 'normalisee') {

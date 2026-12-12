@@ -153,3 +153,40 @@ describe('Immutabilité des factures envoyées', () => {
     expect(suppr.body.code).toBe('INVOICE_NOT_DELETABLE');
   });
 });
+
+describe('Facture normalisée e-MECeF : le mode et les taux par ligne sont conservés', () => {
+  // Test 3 de référence : Article A (2 × 1 000, groupe A, 0 %) + Article B (3 × 1 000, groupe B, 18 %).
+  // Le total attendu (5 540) est calculé par invoiceTotals, jamais codé en dur dans le logiciel.
+  it('enregistre modeFacturation et taxRate, et expose un total TTC de 5 540 FCFA', async () => {
+    const { token } = await creerUtilisateurConnecte(app);
+    const client = await creerClient(app, token);
+    const res = await request(app)
+      .post('/api/invoices')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        client: client._id,
+        modeFacturation: 'normalisee',
+        devise: 'XOF',
+        remise: 0,
+        tva: 0,
+        items: [
+          { description: 'Article A', quantite: 2, prixUnitaire: 1000, taxGroup: 'A', taxRate: 0, taxSpecific: 0 },
+          { description: 'Article B', quantite: 3, prixUnitaire: 1000, taxGroup: 'B', taxRate: 18, taxSpecific: 0 },
+        ],
+      });
+    expect(res.status).toBe(201);
+    expect(res.body.modeFacturation).toBe('normalisee');
+    expect(res.body.items[1].taxRate).toBe(18);
+    expect(res.body.totalTTC).toBe(5540);
+  });
+
+  it('refuse une facture normalisée dont une ligne n’a pas de groupe fiscal', async () => {
+    const { token } = await creerUtilisateurConnecte(app);
+    const client = await creerClient(app, token);
+    const res = await request(app)
+      .post('/api/invoices')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ client: client._id, modeFacturation: 'normalisee', devise: 'XOF', items: [{ description: 'X', quantite: 1, prixUnitaire: 1000 }] });
+    expect(res.status).toBe(400);
+  });
+});

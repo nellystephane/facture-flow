@@ -133,11 +133,9 @@ app.use('/api/public/quotes/:token/repondre', sensitiveActionLimiter);
 app.use('/api/subscription', paymentLimiter);
 
 app.get('/api/health', (req, res) => {
-  const dbConnected = mongoose.connection.readyState === 1;
-  res.status(200).json({
-    ok: true, // le processus HTTP répond, même pendant une indisponibilité MongoDB
-    ready: dbConnected,
-    db: dbConnected ? 'connecté' : 'déconnecté',
+  res.json({
+    ok: true,
+    db: mongoose.connection.readyState === 1 ? 'connecté' : 'déconnecté',
     email: isEmailConfigured() ? 'configuré' : 'non configuré',
     time: new Date().toISOString(),
   });
@@ -189,31 +187,6 @@ const { demarrerFacturesRecurrentes } = require('./jobs/recurringInvoices');
 
 const PORT = process.env.PORT || 5000;
 
-async function connectDatabaseWithRetry() {
-  let delayMs = 2000;
-  while (mongoose.connection.readyState !== 1) {
-    try {
-      await mongoose.connect(process.env.MONGO_URI, {
-        serverSelectionTimeoutMS: 10000,
-        connectTimeoutMS: 10000,
-      });
-      console.log('MongoDB connecté');
-      const { migrateInvoiceIndexes } = require('./scripts/migrateInvoiceIndexes');
-      await migrateInvoiceIndexes();
-      const { migrateFinancialIndexes } = require('./scripts/migrateFinancialIndexes');
-      await migrateFinancialIndexes();
-      console.log('Migrations MongoDB terminées');
-      return;
-    } catch (err) {
-      console.error('Initialisation MongoDB échouée :', err.message);
-      try { await mongoose.disconnect(); } catch (_) { /* reconnexion au prochain cycle */ }
-      console.error(`Nouvelle tentative MongoDB dans ${Math.round(delayMs / 1000)} s.`);
-      await new Promise((resolve) => setTimeout(resolve, delayMs));
-      delayMs = Math.min(delayMs * 2, 30000);
-    }
-  }
-}
-
 async function start() {
   if (process.env.NODE_ENV === 'production') {
     const requiredSecrets = [
@@ -239,28 +212,43 @@ async function start() {
     console.error("MONGO_URI manquant dans les variables d'environnement.");
     process.exit(1);
   }
+  try {
+    await mongoose.connect(process.env.MONGO_URI);
+    console.log('MongoDB connecté');
+    // Corrige les anciens index uniques sur Invoice.quote/publicToken avant
+    // d'accepter des requêtes. Sans cette migration, une base existante peut
+    // conserver l'ancien quote_1 et rejeter toute deuxième facture sans devis.
+    try {
+      const { migrateInvoiceIndexes } = require('./scripts/migrateInvoiceIndexes');
+      await migrateInvoiceIndexes();
+    } catch (err) {
+      console.error('Migration des index Invoice impossible :', err.message);
+      process.exit(1);
+    }
 
-  // Écouter immédiatement : Render reçoit son port HTTP même si MongoDB
-  // ou une migration est momentanément indisponible. /api/health expose alors
-  // l'état DB sans confondre panne DB et serveur HTTP inaccessible.
-  const server = app.listen(PORT, () => {
+    // Index financiers : unicité fiable des identifiants FedaPay et clé
+    // d'idempotence du ledger. Bloquant : sans eux, un webhook rejoué pourrait
+    // créditer deux fois.
+    try {
+      const { migrateFinancialIndexes } = require('./scripts/migrateFinancialIndexes');
+      await migrateFinancialIndexes();
+    } catch (err) {
+      console.error('Migration des index financiers impossible :', err.message);
+      process.exit(1);
+    }
+  } catch (err) {
+    console.error('Échec de connexion à MongoDB:', err.message);
+    process.exit(1);
+  }
+
+  demarrerNettoyageAbonnements();
+  demarrerRelancesAutomatiques();
+  demarrerNettoyageComptesNonConfirmes();
+  demarrerReversementsAutomatiques();
+  demarrerFacturesRecurrentes();
+
+  app.listen(PORT, () => {
     console.log(`Serveur Oryxa démarré sur le port ${PORT}`);
-  });
-
-  mongoose.connection.on('connected', () => console.log('Événement MongoDB : connecté'));
-  mongoose.connection.on('disconnected', () => console.warn('Événement MongoDB : déconnecté'));
-  mongoose.connection.on('error', (err) => console.error('Erreur MongoDB :', err.message));
-
-  connectDatabaseWithRetry().then(() => {
-    demarrerNettoyageAbonnements();
-    demarrerRelancesAutomatiques();
-    demarrerNettoyageComptesNonConfirmes();
-    demarrerReversementsAutomatiques();
-    demarrerFacturesRecurrentes();
-  }).catch((err) => {
-    console.error('Initialisation asynchrone interrompue :', err.message);
-    server.close();
-    process.exitCode = 1;
   });
 }
 
