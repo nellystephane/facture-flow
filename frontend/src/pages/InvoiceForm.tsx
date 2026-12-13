@@ -28,8 +28,7 @@ export default function InvoiceForm() {
   const [services, setServices] = useState<Service[]>([]);
   const [loading, setLoading] = useState(isEdit);
   const [saving, setSaving] = useState(false);
-  // Facture déjà créée lors d'une tentative précédente : un nouveau clic la met à jour
-  // au lieu d'en créer une seconde (pas de doublon ni de numéro consommé).
+  // Facture déjà créée lors d'une tentative précédente : un nouveau clic la met à jour (pas de doublon).
   const [createdId, setCreatedId] = useState<string | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [previewing, setPreviewing] = useState(false);
@@ -38,6 +37,7 @@ export default function InvoiceForm() {
   const [loadingFiscalOptions, setLoadingFiscalOptions] = useState(false);
   const [emecefInvoiceType, setEmecefInvoiceType] = useState<'FV' | 'FA' | 'EV' | 'EA'>('FV');
   const [emecefPaymentType, setEmecefPaymentType] = useState('ESPECES');
+  const [emecefAib, setEmecefAib] = useState<'' | 'A' | 'B'>('');
   const [emecefReference, setEmecefReference] = useState('');
 
   const [form, setForm] = useState<{
@@ -127,7 +127,7 @@ export default function InvoiceForm() {
       setEmecefOptions(options);
       const firstPayment = options.paymentTypes?.map((o) => typeof o === 'string' ? o : (o.type || o.code || o.name || o.value || '')).find(Boolean);
       if (firstPayment) setEmecefPaymentType(String(firstPayment).toUpperCase());
-      const firstGroup = ['a','b','c','d','e','f'].find((key) => options.taxGroups?.[key] !== undefined)?.toUpperCase() as Item['taxGroup'];
+      const firstGroup = ['a','b','c','d','e'].find((key) => options.taxGroups?.[key] !== undefined)?.toUpperCase() as Item['taxGroup'];
       if (!firstGroup) throw new Error('La DGI ne retourne aucun groupe fiscal exploitable.');
       setForm((f) => ({ ...f, modeFacturation: mode, items: f.items.map((item) => {
         const group = item.taxGroup || firstGroup;
@@ -205,6 +205,7 @@ export default function InvoiceForm() {
           paymentType: emecefPaymentType,
           priceBasis: 'HT',
           invoiceType: emecefInvoiceType,
+          aib: emecefAib,
           reference: emecefReference.trim(),
           autoConfirm: true,
         });
@@ -261,6 +262,11 @@ export default function InvoiceForm() {
           <div><label className="field-label">Moyen de paiement DGI</label><select className="field" value={emecefPaymentType} onChange={(e) => setEmecefPaymentType(e.target.value)}>
             {(emecefOptions?.paymentTypes || []).map((o) => { const v = typeof o === 'string' ? o : (o.type || o.code || o.name || o.value || ''); const code = String(v).toUpperCase(); return <option key={code} value={code}>{code}</option>; })}
           </select></div>
+          <div><label className="field-label">AIB (facultatif)</label><select className="field" value={emecefAib} onChange={(e) => setEmecefAib(e.target.value as '' | 'A' | 'B')}>
+            <option value="">Aucun AIB</option>
+            {emecefOptions?.taxGroups?.aibA !== undefined && <option value="A">AIB A — {Number(emecefOptions.taxGroups.aibA)} %</option>}
+            {emecefOptions?.taxGroups?.aibB !== undefined && <option value="B">AIB B — {Number(emecefOptions.taxGroups.aibB)} %</option>}
+          </select><p className="text-[11px] text-gray-500 mt-1">Le montant d’AIB est calculé par la DGI, jamais saisi.</p></div>
           {['FA', 'EA'].includes(emecefInvoiceType) && <div className="sm:col-span-2"><label className="field-label">Code MECeF/DGI de la facture originale *</label><input className="field" value={emecefReference} onChange={(e) => setEmecefReference(e.target.value)} placeholder="Référence de 24 caractères" maxLength={27} /></div>}
           <p className="text-xs text-emerald-700 dark:text-emerald-300 sm:col-span-2">À la validation, Oryxa transmettra cette facture à la DGI, attendra la confirmation et le QR code, puis enverra uniquement le PDF normalisé au client.</p>
         </div>}
@@ -347,7 +353,7 @@ export default function InvoiceForm() {
                     </div>
                   </div>
                   {form.modeFacturation === 'normalisee' ? <div className="grid sm:grid-cols-2 gap-3 mt-3 rounded-lg bg-emerald-50/70 dark:bg-emerald-950/20 p-3">
-                    <div><label className="field-label">Groupe fiscal DGI *</label><select className="field" value={item.taxGroup || ''} onChange={(e) => selectItemTaxGroup(idx, e.target.value)}><option value="">Choisir un groupe</option>{['a','b','c','d','e','f'].filter((key) => emecefOptions?.taxGroups?.[key] !== undefined).map((key) => <option key={key} value={key.toUpperCase()}>{key.toUpperCase()} — {Number(emecefOptions!.taxGroups[key])}%</option>)}</select><p className="text-[11px] text-gray-500 mt-1">Taux récupéré auprès de la DGI.</p></div>
+                    <div><label className="field-label">Groupe fiscal DGI *</label><select className="field" value={item.taxGroup || ''} onChange={(e) => selectItemTaxGroup(idx, e.target.value)}><option value="">Choisir un groupe</option>{['a','b','c','d','e'].filter((key) => emecefOptions?.taxGroups?.[key] !== undefined).map((key) => <option key={key} value={key.toUpperCase()}>{key.toUpperCase()} — {Number(emecefOptions!.taxGroups[key])}%</option>)}</select><p className="text-[11px] text-gray-500 mt-1">Taux récupéré auprès de la DGI.</p></div>
                     <div><label className="field-label">Taxe spécifique (FCFA, facultative)</label><input type="number" min={0} step={1} className="field" value={item.taxSpecific || 0} onChange={(e) => updateItem(idx, 'taxSpecific', Number(e.target.value))} /><p className="text-[11px] text-gray-500 mt-1">À saisir uniquement si cette taxe s'applique réellement à l'article. Ce n'est pas la TVA.</p></div>
                     <div className="sm:col-span-2 text-xs text-gray-600 dark:text-gray-300">TVA calculée pour cette ligne : <strong>{Number(item.taxRate || 0)} %</strong> · TVA estimée : <strong>{formatFCFA(item.quantite * item.prixUnitaire * Number(item.taxRate || 0) / 100)}</strong></div>
                   </div> : <p className="text-xs text-gray-500 mt-2">Facture commerciale : les paramètres fiscaux DGI ne sont pas affichés.</p>}

@@ -16,6 +16,8 @@ function publicConfig(user) {
     environment: 'test',
     ifu: f.ifu || '',
     operatorName: f.operatorName || '',
+    nim: f.nim || '',
+    nimRetrievedAt: f.nimRetrievedAt || null,
     tokenConfigured: Boolean(f.tokenConfigured),
     lastConnectionCheckAt: f.lastConnectionCheckAt || null,
     lastConnectionStatus: f.lastConnectionStatus || 'unknown',
@@ -62,7 +64,7 @@ function buildPayload({ invoice, client, config, taxGroup, paymentType, priceBas
     const aibRate = Number(taxGroupRates?.[aib === 'A' ? 'aibA' : 'aibB']);
     if (!Number.isFinite(aibRate) || aibRate <= 0 || aibRate > 100) throw new Error('Le taux AIB sélectionné n’a pas été confirmé par la DGI.');
   }
-  if (['EV', 'EA'].includes(invoiceType) && client?.ifu && !/^\d{13}$/.test(String(client.ifu))) throw new Error('L’IFU du client export doit comporter 13 chiffres lorsqu’il est renseigné.');
+  if (client?.ifu && !/^\d{13}$/.test(String(client.ifu).trim())) throw new Error('L’IFU du client doit comporter exactement 13 chiffres lorsqu’il est renseigné.');
   if (!PAYMENT_TYPES.has(paymentType)) throw new Error('Choisissez un moyen de paiement reconnu par la DGI.');
   // Dans le modèle Oryxa, prixUnitaire est une base HT et totalTTC ajoute la TVA.
   // Accepter TTC ici créerait un document fiscal différent de la facture commerciale.
@@ -79,6 +81,8 @@ function buildPayload({ invoice, client, config, taxGroup, paymentType, priceBas
     if (!Number.isFinite(unitPrice) || unitPrice <= 0) throw new Error(`Le prix de l’article ${index + 1} doit être supérieur à zéro.`);
     if (item.taxGroup && !['A', 'B', 'C', 'D', 'E', 'F'].includes(item.taxGroup)) throw new Error(`Le groupe fiscal de l’article ${index + 1} est invalide.`);
     const selectedTaxGroup = item.taxGroup || fallbackTaxGroup;
+    // Groupe F = « Réservé » dans l'annexe DGI : non déclaré dans l'auto-déclaration Oryxa.
+    if (selectedTaxGroup === 'F') throw new Error(`Le groupe fiscal F (réservé) n’est pas pris en charge par Oryxa (article ${index + 1}).`);
     const selectedRate = Number(taxGroupRates?.[selectedTaxGroup.toLowerCase()]);
     if (!Number.isFinite(selectedRate) || selectedRate < 0 || selectedRate > 100) throw new Error(`Le taux fiscal de l’article ${index + 1} est invalide.`);
     // Le manuel e-MECeF définit `price` comme le prix unitaire TTC.
@@ -131,7 +135,7 @@ function buildPayload({ invoice, client, config, taxGroup, paymentType, priceBas
   if (['FA', 'EA'].includes(invoiceType)) payload.reference = reference.trim();
   if (client) {
     const c = {};
-    if (client.ifu && /^\d{13}$/.test(client.ifu)) c.ifu = client.ifu;
+    if (client.ifu) c.ifu = String(client.ifu).trim();
     if (client.nom) c.name = client.nom.slice(0, 150);
     if (client.telephone || client.whatsapp) c.contact = String(client.telephone || client.whatsapp).slice(0, 50);
     if (client.adresse) c.address = client.adresse.slice(0, 200);
@@ -157,6 +161,7 @@ exports.saveConfig = asyncHandler(async (req, res) => {
   if (!tokenProvided && !user.fiscalisation?.tokenEncrypted) return res.status(400).json({ message: 'Collez le jeton de test fourni par la DGI.' });
   user.fiscalisation = user.fiscalisation || {};
   user.fiscalisation.environment = 'test';
+  if (user.fiscalisation.ifu && user.fiscalisation.ifu !== ifu.trim()) { user.fiscalisation.nim = ''; user.fiscalisation.nimRetrievedAt = null; }
   user.fiscalisation.ifu = ifu.trim();
   user.fiscalisation.operatorName = operatorName.trim();
   if (tokenProvided) user.fiscalisation.tokenEncrypted = encryptSecret(token);
@@ -175,6 +180,7 @@ exports.testConnection = asyncHandler(async (req, res) => {
     const ok = result.ok && data.status === true && !data.errorCode && (!data.ifu || data.ifu === user.fiscalisation.ifu);
     user.fiscalisation.lastConnectionCheckAt = new Date();
     user.fiscalisation.lastConnectionStatus = ok ? 'ok' : 'error';
+    if (ok && data.nim) { user.fiscalisation.nim = String(data.nim); user.fiscalisation.nimRetrievedAt = new Date(); }
     await user.save();
     if (!ok) return res.status(502).json({ message: data.errorDesc || data.message || 'La DGI n’a pas validé la connexion.', status: data.status ?? null });
     return res.json({ connected: true, environment: 'test', status: data.status ?? true, version: data.version || null, tokenValidUntil: data.tokenValid || null, nim: data.nim || null });
@@ -229,6 +235,16 @@ exports.prepareInvoice = asyncHandler(async (req, res) => {
   }
   if (!availablePaymentTypes.includes(String(paymentType).toUpperCase())) {
     return res.status(400).json({ message: `Le moyen de paiement ${paymentType} n’est pas proposé par la DGI pour cet IFU.` });
+  }
+  // Le taux DGI du groupe fait foi : on resynchronise le taux enregistré sur chaque ligne
+  // pour que le total Oryxa et le total fiscal partent de la même source (plus de saisie
+  // manuelle d'un taux de TVA pour « faire concorder » les totaux).
+  if (dgiOptions?.taxGroups) {
+    invoice.items.forEach((item) => {
+      const g = String(item.taxGroup || taxGroup || '').toLowerCase();
+      const rate = Number(dgiOptions.taxGroups[g]);
+      if (g && Number.isFinite(rate) && rate >= 0 && rate <= 100) item.taxRate = rate;
+    });
   }
   let built;
   try {
@@ -290,7 +306,15 @@ exports.prepareInvoice = asyncHandler(async (req, res) => {
   // confirmation. En cas d'écart (ou de total absent), on tente l'annulation
   // immédiate et on interdit toujours la confirmation.
   const totalIsValid = Number.isFinite(dgiTotal) && Number.isInteger(dgiTotal) && dgiTotal >= 0;
-  if (!totalIsValid || dgiTotal !== built.expectedTotal) {
+  // AIB : la spec DGI renvoie le montant `aib` séparément de `total`. Si le total DGI diffère du
+  // total attendu exactement du montant d'AIB renvoyé (et que ce montant est plausible pour le
+  // taux AIB choisi), on l'accepte et on l'enregistre ; tout autre écart reste bloquant.
+  const dgiAib = Number(result.data?.aib || 0);
+  const aibRate = aib ? Number(dgiOptions.taxGroups?.[aib === 'A' ? 'aibA' : 'aibB']) : 0;
+  const aibPlausible = Boolean(aib) && Number.isInteger(dgiAib) && dgiAib > 0 && aibRate > 0 && dgiAib <= Math.ceil(built.expectedTotal * aibRate / 100) + 1;
+  const totalMatches = totalIsValid && (dgiTotal === built.expectedTotal || (aibPlausible && dgiTotal === built.expectedTotal + dgiAib));
+  if (totalMatches && dgiTotal !== built.expectedTotal) built.expectedTotal = dgiTotal;
+  if (!totalMatches) {
     const mismatchMessage = totalIsValid
       ? `Écart de total : Oryxa attend ${built.expectedTotal} FCFA, la DGI a calculé ${dgiTotal} FCFA. La demande ne sera pas confirmée.`
       : `La DGI n’a pas renvoyé un total exploitable. La demande ne sera pas confirmée.`;

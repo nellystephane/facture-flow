@@ -230,7 +230,7 @@ function drawSeal(ctx, x, y, w) {
   if (s.qr) drawPaymentQr(pdf, s.qr, x, y + 20, 78);
   const tx = x + 88, tw = w - 88;
   let ty = y + 21;
-  [['Code MECeF/DGI', s.code], ['NIM', s.nim], ['Date DGI', s.date], ['Compteur', s.counter]].forEach(([k, v]) => {
+  [['Code MECeF/DGI', s.code], ['MECeF NIM', s.nim], ['MECeF Compteurs', s.counter], ['MECeF Heure', s.date]].forEach(([k, v]) => {
     label(pdf, k, tx, ty, { size: 5.6, color: '#8a8a93' });
     put(pdf, v || '—', tx, ty + 7.6, { font: 'Courier-Bold', size: 7.4, color: '#16161a', w: tw });
     ty += k === 'Code MECeF/DGI' ? 26 : 19;

@@ -45,6 +45,8 @@ const userSchema = new mongoose.Schema({
     environment: { type: String, enum: ['test'], default: 'test' },
     ifu: { type: String, trim: true, default: '' },
     operatorName: { type: String, trim: true, default: '' },
+    nim: { type: String, trim: true, default: '' },
+    nimRetrievedAt: { type: Date, default: null },
     tokenEncrypted: { type: String, default: null, select: false },
     tokenConfigured: { type: Boolean, default: false },
     lastConnectionCheckAt: { type: Date, default: null },

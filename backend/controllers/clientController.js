@@ -61,16 +61,18 @@ exports.createClient = asyncHandler(async (req, res) => {
   const user = await require('../models/User').findById(req.userId);
   const limite = await verifierLimiteClients(Client, user);
   if (limite) return res.status(403).json(limite);
-  const { nom, entreprise, email, telephone, whatsapp, adresse, notes } = req.body;
+  const { nom, entreprise, ifu, email, telephone, whatsapp, adresse, notes } = req.body;
   if (!nom) return res.status(400).json({ message: 'Le nom du client est requis' });
+  if (ifu && !/^\d{13}$/.test(String(ifu).trim())) return res.status(400).json({ message: 'L’IFU du client doit comporter exactement 13 chiffres.' });
   const client = await Client.create({
-    nom, entreprise, email, telephone, whatsapp, adresse, notes, owner: req.userId
+    nom, entreprise, ifu: String(ifu || '').trim(), email, telephone, whatsapp, adresse, notes, owner: req.userId
   });
   res.status(201).json(client);
 });
 
 exports.updateClient = asyncHandler(async (req, res) => {
-  const allowed = ['nom', 'entreprise', 'email', 'telephone', 'whatsapp', 'adresse', 'notes'];
+  const allowed = ['nom', 'entreprise', 'ifu', 'email', 'telephone', 'whatsapp', 'adresse', 'notes'];
+  if (req.body.ifu !== undefined && req.body.ifu !== '' && !/^\d{13}$/.test(String(req.body.ifu).trim())) return res.status(400).json({ message: 'L’IFU du client doit comporter exactement 13 chiffres.' });
   const updates = {};
   allowed.forEach((f) => { if (req.body[f] !== undefined) updates[f] = req.body[f]; });
   const client = await Client.findOneAndUpdate(

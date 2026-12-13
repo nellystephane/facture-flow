@@ -111,7 +111,7 @@ function emitterOf(user) {
 }
 
 function clientOf(client) {
-  return { nom: (client && client.nom) || 'Client', lines: [client?.entreprise, client?.email, client?.telephone, client?.adresse].filter(Boolean) };
+  return { nom: (client && client.nom) || 'Client', lines: [client?.ifu ? 'IFU ' + client.ifu : null, client?.entreprise, client?.email, client?.telephone, client?.adresse].filter(Boolean) };
 }
 
 function bankOf(banque) {
@@ -150,7 +150,21 @@ function documentModel({ doc, user, isQuote, paymentUrl, logoBuffer, T }) {
         sub: Number(it.taxSpecific || 0) > 0 ? 'Taxe spécifique incluse : ' + formatMontant(it.taxSpecific, 'XOF') : '',
       })),
     };
-    totals = { lines: [], total: { label: 'Total fiscal DGI', value: formatMontant(Number(fiscal.dgiTotal || 0), 'XOF') } };
+    // Ventilation des impôts telle que renvoyée par la DGI : mêmes montants que le portail de vérification.
+    const cr = fiscal.creationResponse || {};
+    const n0 = (v) => Number(v || 0);
+    const GROUPS = [['A', 'EXO', 'ta', 'taa'], ['B', 'TAX', 'tb', 'tab', 'hab', 'vab'], ['C', 'EXP', 'tc', 'tac'], ['D', 'MP', 'td', 'tad', 'had', 'vad'], ['E', 'TPS', null, 'tae'], ['F', 'RES', null, 'taf']];
+    const vent = [];
+    GROUPS.forEach(([g, tag, rk, tk, hk, vk]) => {
+      if (n0(cr[tk]) <= 0) return;
+      const rate = rk && cr[rk] !== undefined ? ' ' + n0(cr[rk]) + ' %' : '';
+      vent.push({ label: 'Groupe ' + g + ' (' + tag + rate + ') — total', value: formatMontant(n0(cr[tk]), 'XOF') });
+      if (hk && n0(cr[hk]) > 0) vent.push({ label: '   Imposable (HT)', value: formatMontant(n0(cr[hk]), 'XOF') });
+      if (vk && n0(cr[vk]) > 0) vent.push({ label: '   Impôt (TVA)', value: formatMontant(n0(cr[vk]), 'XOF') });
+    });
+    if (n0(cr.ts) > 0) vent.push({ label: 'Impôt spécifique', value: formatMontant(n0(cr.ts), 'XOF') });
+    if (n0(cr.aib) > 0) vent.push({ label: 'AIB' + (fiscal.aib ? ' (' + fiscal.aib + ')' : ''), value: formatMontant(n0(cr.aib), 'XOF') });
+    totals = { lines: vent, total: { label: 'Total fiscal DGI', value: formatMontant(Number(fiscal.dgiTotal || 0), 'XOF') } };
   } else {
     table = {
       columns: [
@@ -193,6 +207,11 @@ function documentModel({ doc, user, isQuote, paymentUrl, logoBuffer, T }) {
       { label: "Date d'émission", value: formatDate(doc.dateEmission) },
       ...((isQuote ? doc.dateExpiration : doc.dateEcheance) ? [{ label: isQuote ? "Valable jusqu'au" : 'Échéance', value: formatDate(isQuote ? doc.dateExpiration : doc.dateEcheance) }] : []),
       ...(statutLabel ? [{ label: 'Statut', value: statutLabel, tone: statutTone }] : []),
+      ...(confirmed ? [
+        { label: 'Type DGI', value: ({ FV: 'Facture de vente', FA: 'Facture d’avoir', EV: 'Facture de vente à l’exportation', EA: 'Facture d’avoir à l’exportation' })[fiscal.invoiceType] || fiscal.invoiceType || '' },
+        ...(['FA', 'EA'].includes(fiscal.invoiceType) && fiscal.reference ? [{ label: 'Réf. facture originale', value: String(fiscal.reference) }] : []),
+        { label: 'Paiement', value: String(fiscal.requestPayload?.payment?.[0]?.name || '') },
+      ].filter((m) => m.value) : []),
     ],
     emetteur: emitterOf(user),
     logo: logoBuffer || null,

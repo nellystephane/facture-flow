@@ -44,6 +44,7 @@ export interface Client {
   _id: string;
   nom: string;
   entreprise?: string;
+  ifu?: string;
   email?: string;
   telephone?: string;
   whatsapp?: string;

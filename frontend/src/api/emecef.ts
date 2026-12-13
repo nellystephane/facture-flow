@@ -4,6 +4,8 @@ export interface EmecefConfig {
   environment: 'test';
   ifu: string;
   operatorName: string;
+  nim?: string;
+  nimRetrievedAt?: string | null;
   tokenConfigured: boolean;
   lastConnectionCheckAt: string | null;
   lastConnectionStatus: 'unknown' | 'ok' | 'error';

@@ -5,8 +5,7 @@ const itemSchema = z.object({
   quantite: positiveNumber('La quantité'),
   prixUnitaire: nonNegativeNumber('Le prix unitaire'),
   taxGroup: z.enum(['A', 'B', 'C', 'D', 'E', 'F']).nullable().optional(),
-  // Taux DGI du groupe fiscal de la ligne. Sans ce champ, Zod le supprimait (.strip())
-  // et la TVA par ligne était perdue : 5 540 FCFA devenaient 5 000 FCFA.
+  // Taux DGI du groupe fiscal de la ligne. Sans ce champ, Zod le supprimait (.strip()).
   taxRate: z.preprocess(
     (val) => (val === null || val === '' ? undefined : val),
     z.coerce.number({ invalid_type_error: 'Le taux fiscal doit être un nombre.' }).min(0, 'Le taux fiscal ne peut pas être négatif.').max(100, 'Le taux fiscal ne peut pas dépasser 100%.').optional()

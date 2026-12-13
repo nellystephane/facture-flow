@@ -6,7 +6,7 @@ import PageHeader from '../components/ui/PageHeader';
 import { useToast } from '../contexts/ToastContext';
 import { apiError } from '../utils/format';
 
-const EMPTY = { nom: '', entreprise: '', email: '', telephone: '', whatsapp: '', adresse: '', notes: '' };
+const EMPTY = { nom: '', entreprise: '', ifu: '', email: '', telephone: '', whatsapp: '', adresse: '', notes: '' };
 
 export default function ClientForm() {
   const { id } = useParams();
@@ -24,6 +24,7 @@ export default function ClientForm() {
       .then((res) => setForm({
         nom: res.data.nom || '',
         entreprise: res.data.entreprise || '',
+        ifu: res.data.ifu || '',
         email: res.data.email || '',
         telephone: res.data.telephone || '',
         whatsapp: res.data.whatsapp || '',
@@ -79,6 +80,18 @@ export default function ClientForm() {
           <div className="sm:col-span-2">
             <label className="field-label">Entreprise</label>
             <input className="field" value={form.entreprise} onChange={(e) => update('entreprise', e.target.value)} placeholder="Optionnel" />
+          </div>
+          <div className="sm:col-span-2">
+            <label className="field-label">IFU du client (facultatif)</label>
+            <input
+              className="field"
+              value={form.ifu}
+              onChange={(e) => update('ifu', e.target.value.replace(/\D/g, '').slice(0, 13))}
+              inputMode="numeric"
+              maxLength={13}
+              placeholder="13 chiffres — requis pour les scénarios DGI qui le demandent"
+            />
+            <p className="text-[11px] text-gray-400 mt-1">Pour le test e-MECeF 05, saisissez l’IFU de test validé et le nom exact associé. Oryxa le transmettra avec la facture normalisée.</p>
           </div>
           <div>
             <label className="field-label">Email</label>

@@ -277,3 +277,15 @@ test('bloque une seconde opération si le verrou atomique est déjà pris', asyn
   expect(res.statusCode).toBe(409);
   expect(emecef.request).not.toHaveBeenCalled();
 });
+
+
+test('enregistre le NIM retourné par la DGI dans le profil de l’entreprise', async () => {
+  const user = makeUser();
+  setupUserLookup(user);
+  emecef.request.mockResolvedValue({ ok: true, httpStatus: 200, data: { status: true, ifu: '0202689292011', nim: 'XX01000001' } });
+  const res = makeRes();
+  await controller.testConnection({ userId: 'user-1' }, res);
+  expect(res.statusCode).toBe(200);
+  expect(user.fiscalisation.nim).toBe('XX01000001');
+  expect(user.fiscalisation.nimRetrievedAt).toBeInstanceOf(Date);
+});

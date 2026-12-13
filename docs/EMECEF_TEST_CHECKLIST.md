@@ -45,6 +45,25 @@ Utiliser une facture de test distincte, sans remise, AIB ni taxe spécifique, av
 - [ ] Scanner le QR et vérifier le document sur le portail DGI.
 - [ ] Archiver les captures et le PDF comme preuve du scénario.
 
+## D. Test 05 — FV mixte A/B avec IFU et nom de l’acheteur
+
+Préparer ce cas uniquement avec les données de test fournies/validées par la DGI.
+
+- [ ] Dans Profil → e-MECeF, configurer le compte vendeur de test avec son IFU, le nom de l’opérateur et son jeton DGI de test.
+- [ ] Tester la connexion et vérifier l’IFU retourné par la DGI. Le NIM est récupéré automatiquement ; ne pas saisir le NIM de l’éditeur à la place du vendeur.
+- [ ] Dans Clients → Nouveau client, saisir le nom exact associé à l’IFU acheteur fourni par la DGI.
+- [ ] Saisir l’IFU acheteur exact (13 chiffres) dans le champ « IFU du client ».
+- [ ] Créer une facture en mode « Facture normalisée », type FV.
+- [ ] Ligne 1 : groupe A, quantité 2, prix unitaire HT 1 000 FCFA.
+- [ ] Ligne 2 : groupe B, quantité 3, prix unitaire HT 1 000 FCFA.
+- [ ] Vérifier les montants : groupe A 2 000 ; groupe B HT 3 000 ; TVA B 540 ; total TTC 5 540 FCFA.
+- [ ] Vérifier qu’aucune remise, aucun AIB et aucune taxe spécifique ne sont appliqués.
+- [ ] Choisir un mode de paiement proposé par la DGI pour le jeton vendeur.
+- [ ] Avant l’envoi, vérifier que le payload contient `client.name` et `client.ifu` ainsi que les groupes A/B par ligne.
+- [ ] Après confirmation DGI, contrôler le nom/IFU acheteur sur les données fiscales et le document généré.
+
+**Note multi-entreprises :** le profil e-MECeF (IFU vendeur, opérateur, jeton chiffré et NIM retourné) est rattaché à l’espace entreprise propriétaire. Les collaborateurs de cet espace utilisent le contexte du propriétaire via `req.userId`; ils ne doivent pas configurer ni substituer les identifiants fiscaux personnels de l’éditeur Oryxa. Chaque entreprise cliente d’Oryxa doit disposer de son propre compte/profil et de ses propres habilitations DGI. Le jeton d’une entreprise ne doit jamais être partagé avec une autre.
+
 ## D. Annulation d'une demande en attente
 
 À exécuter avec une autre facture de test, non confirmée.

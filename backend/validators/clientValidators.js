@@ -3,6 +3,7 @@ const { z, optionalText, optionalEmail } = require('./common');
 const clientBase = {
   nom: z.string().trim().min(1, 'Le nom du client est requis.').max(200),
   entreprise: optionalText(200),
+  ifu: z.string().trim().regex(/^\d{13}$/, 'L’IFU du client doit comporter exactement 13 chiffres.').or(z.literal('')).optional(),
   email: optionalEmail,
   telephone: optionalText(30),
   whatsapp: optionalText(30),

@@ -29,7 +29,7 @@ test('bloque les remises globales non prises en charge', () => {
 
 test('bloque un total commercial incompatible avec le groupe fiscal choisi', () => {
   const input = base(); input.invoice.tva = 5; input.invoice.totalTTC = 1050;
-  expect(() => buildPayload(input)).toThrow(/ne correspond pas au total Oryxa/);
+  expect(() => buildPayload(input)).toThrow(/ne correspond pas au total TTC Oryxa/);
 });
 
 test('bloque un IFU vendeur mal formé', () => {
@@ -60,7 +60,7 @@ test('refuse un article sans libellé', () => {
 
 test('bloque les totaux Oryxa/DGI incompatibles avant tout appel de création', () => {
   const input = base(); input.invoice.totalTTC = 1250;
-  expect(() => buildPayload(input)).toThrow(/ne correspond pas au total Oryxa/);
+  expect(() => buildPayload(input)).toThrow(/ne correspond pas au total TTC Oryxa/);
 });
 
 
@@ -172,4 +172,30 @@ test('test 3 : le total normalisé Oryxa reste à 5 540 FCFA avant confirmation 
   expect(totals.montantTva).toBe(540);
   expect(totals.totalTTC).toBe(5540);
   expect(totals.totalDu).toBe(5540);
+});
+
+
+test('test 05 : transmet le nom et l’IFU du client sur une FV mixte A/B', () => {
+  const input = base();
+  input.invoice.items = [
+    { description: 'Article A exonéré', quantite: 2, prixUnitaire: 1000, taxGroup: 'A', taxSpecific: 0 },
+    { description: 'Article B taxable', quantite: 3, prixUnitaire: 1000, taxGroup: 'B', taxSpecific: 0 },
+  ];
+  input.invoice.totalTTC = 5540;
+  input.client = { nom: 'CLIENT TEST DGI', ifu: '1234567890123' };
+  const result = buildPayload(input);
+  expect(result.payload.type).toBe('FV');
+  expect(result.payload.client).toEqual({ ifu: '1234567890123', name: 'CLIENT TEST DGI' });
+  expect(result.expectedTotal).toBe(5540);
+});
+
+test('refuse un IFU acheteur renseigné mais invalide', () => {
+  const input = base();
+  input.client.ifu = '12345';
+  expect(() => buildPayload(input)).toThrow(/IFU du client.*13 chiffres/);
+});
+
+test('bloque le groupe F (réservé), non déclaré dans l’auto-déclaration', () => {
+  const input = base(); input.invoice.items[0].taxGroup = 'F'; input.taxGroup = 'F'; input.invoice.totalTTC = 1000;
+  expect(() => buildPayload(input)).toThrow(/groupe fiscal F/);
 });
