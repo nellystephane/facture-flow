@@ -47,3 +47,18 @@ Comparer le PDF Oryxa au rendu de https://developper.impots.bj/sygmef-test/verif
 - Remise globale non prise en charge en mode normalisé (bloquée avec un message). Une remise par ligne peut passer par `originalPrice` et `priceModification`.
 - Procédure manuelle pour une facture dont la réponse de confirmation s'est perdue : la spec n'offre aucune méthode pour relire une facture finalisée.
 - Environnement de production : le code est verrouillé sur l'environnement de test, ce qui est voulu avant l'approbation.
+
+## 6. Parcours utilisateur : ce qu'un client d'Oryxa voit pour chaque cas
+
+| Cas | Ce que le formulaire propose maintenant |
+|-----|------------------------------------------|
+| Vente à un client avec IFU (test 5) | Panneau « Acheteur sur la facture normalisée » : nom et IFU préremplis depuis la fiche client, modifiables, avec contrôle des 13 chiffres. Case « Mémoriser cet IFU sur la fiche client ». Le nom et l'IFU sont figés sur la facture et envoyés tels quels à la DGI |
+| Vente sans IFU client | Laisser le panneau tel quel ; l'IFU est facultatif |
+| Avoir (FA, EA) | Liste des factures déjà confirmées par la DGI pour ce client ; le code de 24 caractères se remplit seul ; bouton pour reprendre les articles de la facture d'origine ; saisie manuelle possible |
+| Exportation (EV, EA) | Choix « Vente à l'exportation » avec explication ; groupes C et E décrits en clair |
+| Groupes fiscaux | « A — Exonéré », « B — Taxable (TVA) », « C — Exportation de produits taxables », « D — Taxable, régime d'exception », « E — Régime TPS », avec le taux DGI |
+| AIB | Liste « Aucun / AIB A 1 % / AIB B 5 % », avec rappel de renseigner l'IFU du client |
+| Taxe spécifique | Champ par ligne, montant total de la ligne |
+| Moyen de paiement | Liste fournie par la DGI |
+
+Ce qui n'est pas encore guidé : la taxe de séjour (non prise en charge, voir section 2) et la remise globale (bloquée avec un message clair).

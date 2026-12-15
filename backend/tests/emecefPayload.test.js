@@ -199,3 +199,19 @@ test('bloque le groupe F (réservé), non déclaré dans l’auto-déclaration',
   const input = base(); input.invoice.items[0].taxGroup = 'F'; input.taxGroup = 'F'; input.invoice.totalTTC = 1000;
   expect(() => buildPayload(input)).toThrow(/groupe fiscal F/);
 });
+
+test('transmet à la DGI le nom exact et l’IFU saisis sur la facture (test 05)', () => {
+  const input = base();
+  input.invoice.fiscalClient = { nom: 'SUPERMARCHE SARL', ifu: '9999900000002' };
+  input.client = { nom: 'Contact interne', ifu: '', telephone: '97000000' };
+  const { payload } = buildPayload(input);
+  expect(payload.client.name).toBe('SUPERMARCHE SARL');
+  expect(payload.client.ifu).toBe('9999900000002');
+  expect(payload.client.contact).toBe('97000000');
+});
+
+test('refuse un IFU client invalide saisi sur la facture', () => {
+  const input = base();
+  input.invoice.fiscalClient = { nom: 'X', ifu: '123' };
+  expect(() => buildPayload(input)).toThrow(/13 chiffres/);
+});

@@ -50,6 +50,13 @@ const invoiceSchema = new mongoose.Schema({
   publicToken: { type: String, default: null },
   publicAccessRevoked: { type: Boolean, default: false },
   // État e-MECeF distinct du statut commercial Oryxa. Ne jamais confondre les deux.
+  // Identité fiscale de l'acheteur figée sur la facture normalisée (nom exact + IFU transmis à la DGI).
+  fiscalClient: {
+    nom: { type: String, trim: true, default: '' },
+    ifu: { type: String, trim: true, default: '' },
+    adresse: { type: String, trim: true, default: '' },
+    contact: { type: String, trim: true, default: '' },
+  },
   fiscalisation: {
     status: { type: String, enum: ['non_emise', 'submitting', 'pending_confirmation', 'confirming', 'cancelling', 'confirmed', 'cancelled', 'error', 'unknown'], default: 'non_emise' },
     environment: { type: String, enum: ['test'], default: 'test' },

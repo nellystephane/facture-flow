@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { FileText, ArrowLeft, Save, Plus, Trash2, GripVertical, Lock, Send } from 'lucide-react';
-import { getInvoice, createInvoice, updateInvoice, sendInvoiceEmail, previewInvoicePdf } from '../api/invoices';
-import { getAllClients } from '../api/clients';
+import { getInvoice, getInvoices, createInvoice, updateInvoice, sendInvoiceEmail, previewInvoicePdf } from '../api/invoices';
+import { getAllClients, updateClient } from '../api/clients';
 import { getServices } from '../api/services';
 import type { Client, Service, Item, InvoiceStatut } from '../types';
 import PageHeader from '../components/ui/PageHeader';
@@ -10,6 +10,16 @@ import Select from '../components/ui/Select';
 import DatePicker from '../components/ui/DatePicker';
 import PdfPreviewModal from '../components/PdfPreviewModal';
 import { useToast } from '../contexts/ToastContext';
+
+// Libellés en langage clair des choix DGI (les codes officiels restent affichés entre parenthèses).
+const TYPE_LABELS: Record<string, string> = { FV: 'Vente (FV)', EV: 'Vente à l’exportation (EV)', FA: 'Avoir sur une vente (FA)', EA: 'Avoir sur une exportation (EA)' };
+const TYPE_HELP: Record<string, string> = {
+  FV: 'Vente classique à un client au Bénin.',
+  EV: 'Vente à un client hors du Bénin (exportation).',
+  FA: 'Avoir : annule ou rembourse tout ou partie d’une vente déjà normalisée. La facture d’origine est obligatoire.',
+  EA: 'Avoir sur une exportation déjà normalisée. La facture d’origine est obligatoire.',
+};
+const GROUP_LABELS: Record<string, string> = { A: 'Exonéré', B: 'Taxable (TVA)', C: 'Exportation de produits taxables', D: 'Taxable, régime d’exception', E: 'Régime TPS' };
 import { usePermissions } from '../contexts/PermissionsContext';
 import DeviseField from '../components/DeviseField';
 import TemplatePicker from '../components/TemplatePicker';
@@ -38,6 +48,11 @@ export default function InvoiceForm() {
   const [emecefInvoiceType, setEmecefInvoiceType] = useState<'FV' | 'FA' | 'EV' | 'EA'>('FV');
   const [emecefPaymentType, setEmecefPaymentType] = useState('ESPECES');
   const [emecefAib, setEmecefAib] = useState<'' | 'A' | 'B'>('');
+  // Acheteur tel qu'il sera transmis à la DGI : prérempli depuis la fiche client, modifiable ici.
+  const [fiscalClient, setFiscalClient] = useState({ nom: '', ifu: '' });
+  const [fiscalTouched, setFiscalTouched] = useState(false);
+  const [saveToClient, setSaveToClient] = useState(true);
+  const [originalInvoices, setOriginalInvoices] = useState<import('../types').Invoice[]>([]);
   const [emecefReference, setEmecefReference] = useState('');
 
   const [form, setForm] = useState<{
@@ -75,6 +90,7 @@ export default function InvoiceForm() {
     getInvoice(id!)
       .then((res) => {
         const d = res.data;
+        if (d.fiscalClient?.nom || d.fiscalClient?.ifu) { setFiscalClient({ nom: d.fiscalClient.nom || '', ifu: d.fiscalClient.ifu || '' }); setFiscalTouched(true); }
         setForm({
           client: typeof d.client === 'object' ? d.client._id : d.client,
           objet: d.objet || '',
@@ -166,6 +182,31 @@ export default function InvoiceForm() {
     finally { setPreviewing(false); }
   };
 
+  // Préremplit l'identité fiscale de l'acheteur depuis la fiche client, tant que l'utilisateur ne l'a pas modifiée.
+  useEffect(() => {
+    if (form.modeFacturation !== 'normalisee' || fiscalTouched) return;
+    const c = clients.find((x) => x._id === form.client);
+    if (c) setFiscalClient({ nom: c.entreprise || c.nom || '', ifu: c.ifu || '' });
+  }, [form.client, form.modeFacturation, clients, fiscalTouched]);
+
+  // Avoirs : propose les factures déjà confirmées par la DGI pour ce client.
+  useEffect(() => {
+    if (form.modeFacturation !== 'normalisee' || !['FA', 'EA'].includes(emecefInvoiceType) || !form.client) { setOriginalInvoices([]); return; }
+    const wanted = emecefInvoiceType === 'FA' ? 'FV' : 'EV';
+    getInvoices({ client: form.client, limit: 50 })
+      .then((res) => setOriginalInvoices(res.data.items.filter((i) => i.fiscalisation?.status === 'confirmed' && i.fiscalisation?.invoiceType === wanted && i.fiscalisation?.codeMECeFDGI)))
+      .catch(() => setOriginalInvoices([]));
+  }, [form.client, form.modeFacturation, emecefInvoiceType]);
+
+  const pickOriginalInvoice = (invoiceId: string, copyItems: boolean) => {
+    const original = originalInvoices.find((i) => i._id === invoiceId);
+    if (!original) return;
+    setEmecefReference(String(original.fiscalisation?.codeMECeFDGI || '').replace(/-/g, ''));
+    if (copyItems && original.items?.length) {
+      setForm((f) => ({ ...f, items: original.items.map((it) => ({ ...it, taxSpecific: Number(it.taxSpecific || 0) })) }));
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent, envoyerAussi = false) => {
     e.preventDefault();
     if (!form.client) { toast('Sélectionnez un client', 'error'); return; }
@@ -174,6 +215,8 @@ export default function InvoiceForm() {
     if (form.modeFacturation === 'normalisee' && form.remise > 0) { toast('La remise globale n’est pas prise en charge dans le parcours e-MECeF.', 'error'); return; }
     if (form.modeFacturation === 'normalisee' && form.devise !== 'XOF') { toast('Une facture normalisée e-MECeF doit être libellée en FCFA (XOF).', 'error'); return; }
     if (form.modeFacturation === 'normalisee' && ['FA', 'EA'].includes(emecefInvoiceType) && !/^[A-Za-z0-9-]{24,27}$/.test(emecefReference.trim())) { toast('Pour un avoir FA/EA, saisissez la référence MECeF/DGI originale de 24 caractères.', 'error'); return; }
+    if (form.modeFacturation === 'normalisee' && fiscalClient.ifu.trim() && !/^\d{13}$/.test(fiscalClient.ifu.trim())) { toast('L’IFU du client doit comporter exactement 13 chiffres.', 'error'); return; }
+    if (form.modeFacturation === 'normalisee' && fiscalClient.ifu.trim() && !fiscalClient.nom.trim()) { toast('Indiquez le nom exact du client associé à cet IFU.', 'error'); return; }
     setSaving(true);
     try {
       // Le statut n'est jamais envoyé ici : il reflète toujours une action
@@ -181,14 +224,22 @@ export default function InvoiceForm() {
       // formulaire — une facture "envoyée" doit avoir été réellement envoyée.
       const { statut, ...payload } = form;
       void statut;
+      const body = form.modeFacturation === 'normalisee'
+        ? { ...payload, fiscalClient: { nom: fiscalClient.nom.trim(), ifu: fiscalClient.ifu.trim() } }
+        : payload;
+      // Mémorise l'IFU sur la fiche client pour les prochaines factures (si l'utilisateur le souhaite).
+      const clientRecord = clients.find((x) => x._id === form.client);
+      if (form.modeFacturation === 'normalisee' && saveToClient && /^\d{13}$/.test(fiscalClient.ifu.trim()) && clientRecord && clientRecord.ifu !== fiscalClient.ifu.trim()) {
+        await updateClient(form.client, { ifu: fiscalClient.ifu.trim() }).catch(() => undefined);
+      }
       let invoiceId = id || createdId || undefined;
       if (invoiceId) {
-        const res = await updateInvoice(invoiceId, payload);
+        const res = await updateInvoice(invoiceId, body);
         if (form.modeFacturation === 'normalisee' && res.data.modeFacturation !== 'normalisee') {
           throw new Error('Le serveur n’a pas enregistré le mode « Facture normalisée ». Aucun envoi DGI ni envoi client effectué. Vérifiez le déploiement du backend.');
         }
       } else {
-        const res = await createInvoice(payload);
+        const res = await createInvoice(body);
         invoiceId = res.data._id;
         setCreatedId(res.data._id);
         // Contrôle de persistance : ne jamais appeler la DGI si le backend
@@ -257,8 +308,8 @@ export default function InvoiceForm() {
         </div>
         {form.modeFacturation === 'normalisee' && <div className="grid sm:grid-cols-2 gap-3 pt-2">
           <div><label className="field-label">Type de facture DGI</label><select className="field" value={emecefInvoiceType} onChange={(e) => setEmecefInvoiceType(e.target.value as 'FV' | 'FA' | 'EV' | 'EA')}>
-            {(emecefOptions?.invoiceTypes || []).map((o) => { const v = typeof o === 'string' ? o : (o.type || o.code || o.name || o.value || ''); const code = String(v).toUpperCase(); return <option key={code} value={code}>{code}</option>; })}
-          </select></div>
+            {(emecefOptions?.invoiceTypes || []).map((o) => { const v = typeof o === 'string' ? o : (o.type || o.code || o.name || o.value || ''); const code = String(v).toUpperCase(); return <option key={code} value={code}>{TYPE_LABELS[code] || code}</option>; })}
+          </select><p className="text-[11px] text-gray-500 mt-1">{TYPE_HELP[emecefInvoiceType]}</p></div>
           <div><label className="field-label">Moyen de paiement DGI</label><select className="field" value={emecefPaymentType} onChange={(e) => setEmecefPaymentType(e.target.value)}>
             {(emecefOptions?.paymentTypes || []).map((o) => { const v = typeof o === 'string' ? o : (o.type || o.code || o.name || o.value || ''); const code = String(v).toUpperCase(); return <option key={code} value={code}>{code}</option>; })}
           </select></div>
@@ -267,7 +318,25 @@ export default function InvoiceForm() {
             {emecefOptions?.taxGroups?.aibA !== undefined && <option value="A">AIB A — {Number(emecefOptions.taxGroups.aibA)} %</option>}
             {emecefOptions?.taxGroups?.aibB !== undefined && <option value="B">AIB B — {Number(emecefOptions.taxGroups.aibB)} %</option>}
           </select><p className="text-[11px] text-gray-500 mt-1">Le montant d’AIB est calculé par la DGI, jamais saisi.</p></div>
-          {['FA', 'EA'].includes(emecefInvoiceType) && <div className="sm:col-span-2"><label className="field-label">Code MECeF/DGI de la facture originale *</label><input className="field" value={emecefReference} onChange={(e) => setEmecefReference(e.target.value)} placeholder="Référence de 24 caractères" maxLength={27} /></div>}
+          <div className="sm:col-span-2 rounded-xl border border-gray-200 dark:border-white/10 p-3 space-y-3">
+            <div><p className="text-sm font-semibold">Acheteur sur la facture normalisée</p><p className="text-[11px] text-gray-500">Préremplis depuis la fiche client. Si votre client a un IFU, indiquez-le avec son nom exact : la DGI les contrôle. Sans IFU, laissez-le vide.</p></div>
+            <div className="grid sm:grid-cols-2 gap-3">
+              <div><label className="field-label">Nom du client {fiscalClient.ifu ? '*' : ''}</label><input className="field" value={fiscalClient.nom} maxLength={150} onChange={(e) => { setFiscalTouched(true); setFiscalClient((c) => ({ ...c, nom: e.target.value })); }} /></div>
+              <div><label className="field-label">IFU du client (13 chiffres, facultatif)</label><input className="field" inputMode="numeric" value={fiscalClient.ifu} onChange={(e) => { setFiscalTouched(true); setFiscalClient((c) => ({ ...c, ifu: e.target.value.replace(/\D/g, '').slice(0, 13) })); }} placeholder="Ex. 0000000000000" /></div>
+            </div>
+            <label className="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-300"><input type="checkbox" checked={saveToClient} onChange={(e) => setSaveToClient(e.target.checked)} /> Mémoriser cet IFU sur la fiche du client</label>
+            {emecefAib && !fiscalClient.ifu && <p className="text-[11px] text-amber-700 dark:text-amber-300">L’AIB dépend de l’enregistrement fiscal du client : renseignez son IFU si vous appliquez l’AIB.</p>}
+          </div>
+          {['FA', 'EA'].includes(emecefInvoiceType) && <div className="sm:col-span-2 space-y-2">
+            <label className="field-label">Facture d’origine *</label>
+            {originalInvoices.length > 0 ? <select className="field" defaultValue="" onChange={(e) => e.target.value && pickOriginalInvoice(e.target.value, false)}>
+              <option value="">— Choisir une facture déjà normalisée de ce client —</option>
+              {originalInvoices.map((i) => <option key={i._id} value={i._id}>{i.numero} — {Number(i.fiscalisation?.dgiTotal ?? i.totalTTC ?? 0).toLocaleString('fr-FR')} FCFA</option>)}
+            </select> : <p className="text-[11px] text-gray-500">Aucune facture normalisée de ce type trouvée pour ce client : saisissez le code ci-dessous.</p>}
+            {originalInvoices.length > 0 && <button type="button" className="btn-ghost text-xs" onClick={() => { const sel = originalInvoices.find((i) => String(i.fiscalisation?.codeMECeFDGI || '').replace(/-/g, '') === emecefReference.replace(/-/g, '')); if (sel) pickOriginalInvoice(sel._id, true); else toast('Choisissez d’abord la facture d’origine.', 'error'); }}>Reprendre les articles de la facture d’origine</button>}
+            <input className="field" value={emecefReference} onChange={(e) => setEmecefReference(e.target.value)} placeholder="Code MECeF/DGI de la facture originale (24 caractères)" maxLength={27} />
+            <p className="text-[11px] text-gray-500">Le montant de l’avoir ne peut pas dépasser celui de la facture d’origine.</p>
+          </div>}
           <p className="text-xs text-emerald-700 dark:text-emerald-300 sm:col-span-2">À la validation, Oryxa transmettra cette facture à la DGI, attendra la confirmation et le QR code, puis enverra uniquement le PDF normalisé au client.</p>
         </div>}
         {emecefOptionsError && <p className="text-xs text-red-600">{emecefOptionsError}</p>}
@@ -353,7 +422,7 @@ export default function InvoiceForm() {
                     </div>
                   </div>
                   {form.modeFacturation === 'normalisee' ? <div className="grid sm:grid-cols-2 gap-3 mt-3 rounded-lg bg-emerald-50/70 dark:bg-emerald-950/20 p-3">
-                    <div><label className="field-label">Groupe fiscal DGI *</label><select className="field" value={item.taxGroup || ''} onChange={(e) => selectItemTaxGroup(idx, e.target.value)}><option value="">Choisir un groupe</option>{['a','b','c','d','e'].filter((key) => emecefOptions?.taxGroups?.[key] !== undefined).map((key) => <option key={key} value={key.toUpperCase()}>{key.toUpperCase()} — {Number(emecefOptions!.taxGroups[key])}%</option>)}</select><p className="text-[11px] text-gray-500 mt-1">Taux récupéré auprès de la DGI.</p></div>
+                    <div><label className="field-label">Groupe fiscal DGI *</label><select className="field" value={item.taxGroup || ''} onChange={(e) => selectItemTaxGroup(idx, e.target.value)}><option value="">Choisir un groupe</option>{['a','b','c','d','e'].filter((key) => emecefOptions?.taxGroups?.[key] !== undefined).map((key) => <option key={key} value={key.toUpperCase()}>{key.toUpperCase()} — {GROUP_LABELS[key.toUpperCase()] || ''} ({Number(emecefOptions!.taxGroups[key])} %)</option>)}</select><p className="text-[11px] text-gray-500 mt-1">Taux récupéré auprès de la DGI.</p></div>
                     <div><label className="field-label">Taxe spécifique (FCFA, facultative)</label><input type="number" min={0} step={1} className="field" value={item.taxSpecific || 0} onChange={(e) => updateItem(idx, 'taxSpecific', Number(e.target.value))} /><p className="text-[11px] text-gray-500 mt-1">À saisir uniquement si cette taxe s'applique réellement à l'article. Ce n'est pas la TVA.</p></div>
                     <div className="sm:col-span-2 text-xs text-gray-600 dark:text-gray-300">TVA calculée pour cette ligne : <strong>{Number(item.taxRate || 0)} %</strong> · TVA estimée : <strong>{formatFCFA(item.quantite * item.prixUnitaire * Number(item.taxRate || 0) / 100)}</strong></div>
                   </div> : <p className="text-xs text-gray-500 mt-2">Facture commerciale : les paramètres fiscaux DGI ne sont pas affichés.</p>}

@@ -64,7 +64,9 @@ function buildPayload({ invoice, client, config, taxGroup, paymentType, priceBas
     const aibRate = Number(taxGroupRates?.[aib === 'A' ? 'aibA' : 'aibB']);
     if (!Number.isFinite(aibRate) || aibRate <= 0 || aibRate > 100) throw new Error('Le taux AIB sélectionné n’a pas été confirmé par la DGI.');
   }
-  if (client?.ifu && !/^\d{13}$/.test(String(client.ifu).trim())) throw new Error('L’IFU du client doit comporter exactement 13 chiffres lorsqu’il est renseigné.');
+  const fc = invoice.fiscalClient || {};
+  const buyerIfu = String(fc.ifu || client?.ifu || '').trim();
+  if (buyerIfu && !/^\d{13}$/.test(buyerIfu)) throw new Error('L’IFU du client doit comporter exactement 13 chiffres lorsqu’il est renseigné.');
   if (!PAYMENT_TYPES.has(paymentType)) throw new Error('Choisissez un moyen de paiement reconnu par la DGI.');
   // Dans le modèle Oryxa, prixUnitaire est une base HT et totalTTC ajoute la TVA.
   // Accepter TTC ici créerait un document fiscal différent de la facture commerciale.
@@ -133,12 +135,15 @@ function buildPayload({ invoice, client, config, taxGroup, paymentType, priceBas
   };
   if (aib) payload.aib = aib;
   if (['FA', 'EA'].includes(invoiceType)) payload.reference = reference.trim();
-  if (client) {
+  if (client || invoice.fiscalClient) {
     const c = {};
-    if (client.ifu) c.ifu = String(client.ifu).trim();
-    if (client.nom) c.name = client.nom.slice(0, 150);
-    if (client.telephone || client.whatsapp) c.contact = String(client.telephone || client.whatsapp).slice(0, 50);
-    if (client.adresse) c.address = client.adresse.slice(0, 200);
+    if (buyerIfu) c.ifu = buyerIfu;
+    const buyerName = fc.nom || client?.nom;
+    if (buyerName) c.name = String(buyerName).slice(0, 150);
+    const buyerContact = fc.contact || client?.telephone || client?.whatsapp;
+    if (buyerContact) c.contact = String(buyerContact).slice(0, 50);
+    const buyerAddress = fc.adresse || client?.adresse;
+    if (buyerAddress) c.address = String(buyerAddress).slice(0, 200);
     if (Object.keys(c).length) payload.client = c;
   }
   return { payload, expectedTotal };

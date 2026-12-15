@@ -30,6 +30,13 @@ const invoiceBase = {
   // Mode choisi dans le formulaire. Sans ce champ, Zod le supprimait et la facture
   // normalisée était enregistrée comme commerciale (défaut du modèle).
   modeFacturation: z.enum(['commerciale', 'normalisee']).optional(),
+  // Acheteur tel qu'il sera transmis à la DGI (nom exact + IFU de 13 chiffres si connu).
+  fiscalClient: z.object({
+    nom: z.string().trim().max(150).optional().default(''),
+    ifu: z.string().trim().regex(/^\d{13}$/, 'L’IFU du client doit comporter exactement 13 chiffres.').or(z.literal('')).optional().default(''),
+    adresse: z.string().trim().max(200).optional().default(''),
+    contact: z.string().trim().max(50).optional().default(''),
+  }).optional(),
   remise: nonNegativeNumber('La remise').optional().default(0),
   tva: nonNegativeNumber('La TVA').max(100, 'La TVA ne peut pas dépasser 100%.').optional().default(0),
   notes: optionalText(2000),

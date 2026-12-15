@@ -48,7 +48,7 @@ async function verifierLimiteGratuite(userId) {
   return verifierLimiteFactures(Invoice, user);
 }
 
-const ALLOWED = ['client', 'objet', 'dateEmission', 'dateEcheance', 'items', 'modeFacturation', 'remise', 'tva', 'notes', 'template', 'fraisSupportesPar', 'devise', 'tauxChange'];
+const ALLOWED = ['client', 'objet', 'dateEmission', 'dateEcheance', 'items', 'modeFacturation', 'fiscalClient', 'remise', 'tva', 'notes', 'template', 'fraisSupportesPar', 'devise', 'tauxChange'];
 
 function pickFields(body) {
   const o = {};

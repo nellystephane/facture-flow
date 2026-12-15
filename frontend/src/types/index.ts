@@ -108,6 +108,7 @@ export interface Invoice {
   dateVue?: string | null;
   totalHT?: number;
   totalTTC?: number;
+  fiscalClient?: { nom?: string; ifu?: string; adresse?: string; contact?: string };
   fiscalisation?: {
     status?: 'non_emise' | 'submitting' | 'pending_confirmation' | 'confirming' | 'cancelling' | 'confirmed' | 'cancelled' | 'error' | 'unknown';
     environment?: 'test';
