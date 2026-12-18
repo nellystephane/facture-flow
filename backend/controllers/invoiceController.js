@@ -510,7 +510,7 @@ exports.exportComptable = asyncHandler(async (req, res) => {
 
   const [user, invoices] = await Promise.all([
     User.findById(req.userId),
-    Invoice.find(filter).populate('client', 'nom entreprise').sort({ dateEmission: 1 }),
+    Invoice.find(filter).populate('client', 'nom entreprise ifu').sort({ dateEmission: 1 }),
   ]);
 
   const invoiceIds = invoices.map((i) => i._id);
@@ -528,15 +528,15 @@ exports.exportComptable = asyncHandler(async (req, res) => {
 
   // ===== Onglet 1 : Factures =====
   const wsFactures = workbook.addWorksheet('Factures', { views: [{ state: 'frozen', ySplit: 5 }] });
-  wsFactures.mergeCells('A1:H1');
+  wsFactures.mergeCells('A1:K1');
   wsFactures.getCell('A1').value = `${user.entreprise || user.nom} — Export des factures`;
   styleTitre(wsFactures.getRow(1));
-  wsFactures.mergeCells('A2:H2');
+  wsFactures.mergeCells('A2:K2');
   wsFactures.getCell('A2').value = `${periode} — généré le ${new Date().toLocaleDateString('fr-FR')}`;
   wsFactures.getCell('A2').font = { italic: true, size: 9.5, color: { argb: 'FF6B7280' } };
 
   const enteteFactures = wsFactures.getRow(4);
-  enteteFactures.values = ['Numéro', 'Date émission', 'Échéance', 'Client', 'Statut', 'Total HT', 'TVA %', 'Total TTC'];
+  enteteFactures.values = ['Numéro', 'Date émission', 'Échéance', 'Client', 'IFU client', 'Type', 'Code MECeF/DGI', 'Statut', 'Total HT', 'TVA et taxes', 'Total TTC'];
   styleEntete(enteteFactures);
 
   const STATUT_LABEL = { brouillon: 'En attente d\'envoi', envoyee: 'Envoyée', vue: 'Vue', payee: 'Payée', en_retard: 'En retard', annulee: 'Annulée' };
@@ -544,42 +544,43 @@ exports.exportComptable = asyncHandler(async (req, res) => {
   let ligneIdx = 5;
   let totalHT = 0, totalTTC = 0;
   invoices.forEach((inv, i) => {
+    const fiscal = inv.fiscalisation || {};
+    const confirmee = fiscal.status === 'confirmed';
+    // Une facture normalisée confirmée est comptabilisée au montant fiscal confirmé par la DGI.
+    const ttc = confirmee && fiscal.dgiTotal != null ? Number(fiscal.dgiTotal) : inv.totalTTC;
+    const ht = inv.totalHT;
     const row = wsFactures.getRow(ligneIdx);
     row.values = [
       inv.numero,
       inv.dateEmission ? new Date(inv.dateEmission) : '',
       inv.dateEcheance ? new Date(inv.dateEcheance) : '',
       inv.client?.entreprise || inv.client?.nom || '',
+      inv.client?.ifu || '',
+      inv.modeFacturation === 'normalisee' ? `Normalisée ${fiscal.invoiceType || 'FV'}` : 'Commerciale',
+      confirmee ? (fiscal.codeMECeFDGI || '') : '',
       STATUT_LABEL[inv.statut] || inv.statut,
-      inv.totalHT,
-      (inv.tva || 0) / 100,
-      inv.totalTTC,
+      ht,
+      ttc - ht,
+      ttc,
     ];
     row.getCell(2).numFmt = 'dd/mm/yyyy';
     row.getCell(3).numFmt = 'dd/mm/yyyy';
-    row.getCell(6).numFmt = FORMAT_MONTANT();
-    row.getCell(7).numFmt = '0%';
-    row.getCell(8).numFmt = FORMAT_MONTANT();
-    row.getCell(6).alignment = { horizontal: 'right' };
-    row.getCell(8).alignment = { horizontal: 'right' };
+    [9, 10, 11].forEach((c) => { row.getCell(c).numFmt = FORMAT_MONTANT(); row.getCell(c).alignment = { horizontal: 'right' }; });
     if (i % 2 === 0) {
       row.eachCell((cell) => { cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: GRIS_CLAIR } }; });
     }
-    totalHT += inv.totalHT;
-    totalTTC += inv.totalTTC;
+    totalHT += ht;
+    totalTTC += ttc;
     ligneIdx += 1;
   });
 
   const totalRow = wsFactures.getRow(ligneIdx + 1);
-  totalRow.values = ['', '', '', '', `${invoices.length} facture(s)`, totalHT, '', totalTTC];
+  totalRow.values = ['', '', '', '', '', '', '', `${invoices.length} facture(s)`, totalHT, totalTTC - totalHT, totalTTC];
   totalRow.eachCell((cell) => { cell.font = { bold: true }; cell.border = { top: { style: 'medium', color: { argb: NOIR_ORYXA } } }; });
-  totalRow.getCell(6).numFmt = FORMAT_MONTANT();
-  totalRow.getCell(8).numFmt = FORMAT_MONTANT();
-  totalRow.getCell(6).alignment = { horizontal: 'right' };
-  totalRow.getCell(8).alignment = { horizontal: 'right' };
+  [9, 10, 11].forEach((c) => { totalRow.getCell(c).numFmt = FORMAT_MONTANT(); totalRow.getCell(c).alignment = { horizontal: 'right' }; });
 
   wsFactures.columns = [
-    { width: 16 }, { width: 14 }, { width: 14 }, { width: 26 }, { width: 14 }, { width: 15 }, { width: 8 }, { width: 15 },
+    { width: 16 }, { width: 14 }, { width: 14 }, { width: 26 }, { width: 16 }, { width: 16 }, { width: 32 }, { width: 14 }, { width: 15 }, { width: 15 }, { width: 15 },
   ];
 
   // ===== Onglet 2 : Paiements =====
@@ -625,6 +626,69 @@ exports.exportComptable = asyncHandler(async (req, res) => {
   totalRowP.getCell(4).alignment = { horizontal: 'right' };
 
   wsPaiements.columns = [{ width: 14 }, { width: 16 }, { width: 26 }, { width: 15 }, { width: 14 }, { width: 20 }];
+
+  // ===== Onglet 3 : Dépenses =====
+  const Expense = require('../models/Expense');
+  const expFilter = { owner: req.userId };
+  if (from || to) {
+    expFilter.date = {};
+    if (from) expFilter.date.$gte = new Date(from);
+    if (to) expFilter.date.$lte = new Date(to);
+  }
+  const depenses = await Expense.find(expFilter).sort({ date: 1 });
+  const wsDep = workbook.addWorksheet('Dépenses', { views: [{ state: 'frozen', ySplit: 5 }] });
+  wsDep.mergeCells('A1:G1');
+  wsDep.getCell('A1').value = `${user.entreprise || user.nom} — Dépenses`;
+  styleTitre(wsDep.getRow(1));
+  wsDep.mergeCells('A2:G2');
+  wsDep.getCell('A2').value = `${periode} — généré le ${new Date().toLocaleDateString('fr-FR')}`;
+  wsDep.getCell('A2').font = { italic: true, size: 9.5, color: { argb: 'FF6B7280' } };
+  const enteteDep = wsDep.getRow(4);
+  enteteDep.values = ['Date', 'Libellé', 'Fournisseur', 'Catégorie', 'Méthode', 'Montant', 'Justificatif'];
+  styleEntete(enteteDep);
+  let ligneD = 5;
+  let totalDepenses = 0;
+  depenses.forEach((d, i) => {
+    const row = wsDep.getRow(ligneD);
+    row.values = [d.date ? new Date(d.date) : '', d.libelle, d.fournisseur || '', d.categorie, METHODE_LABEL[d.methode] || d.methode, d.montant, d.justificatifMime ? 'Oui' : 'Non'];
+    row.getCell(1).numFmt = 'dd/mm/yyyy';
+    row.getCell(6).numFmt = FORMAT_MONTANT();
+    row.getCell(6).alignment = { horizontal: 'right' };
+    if (i % 2 === 0) row.eachCell((cell) => { cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: GRIS_CLAIR } }; });
+    totalDepenses += d.montant || 0;
+    ligneD += 1;
+  });
+  const totalRowD = wsDep.getRow(ligneD + 1);
+  totalRowD.values = ['', '', '', '', `${depenses.length} dépense(s)`, totalDepenses, ''];
+  totalRowD.eachCell((cell) => { cell.font = { bold: true }; cell.border = { top: { style: 'medium', color: { argb: NOIR_ORYXA } } }; });
+  totalRowD.getCell(6).numFmt = FORMAT_MONTANT();
+  totalRowD.getCell(6).alignment = { horizontal: 'right' };
+  wsDep.columns = [{ width: 14 }, { width: 30 }, { width: 22 }, { width: 18 }, { width: 14 }, { width: 15 }, { width: 13 }];
+
+  // ===== Onglet 4 : Synthèse =====
+  const wsSyn = workbook.addWorksheet('Synthèse');
+  wsSyn.mergeCells('A1:B1');
+  wsSyn.getCell('A1').value = `${user.entreprise || user.nom} — Synthèse de la période`;
+  styleTitre(wsSyn.getRow(1));
+  wsSyn.getCell('A2').value = periode;
+  wsSyn.getCell('A2').font = { italic: true, size: 9.5, color: { argb: 'FF6B7280' } };
+  const synthese = [
+    ['Factures émises (nombre)', invoices.length],
+    ['Total HT facturé', totalHT],
+    ['TVA et taxes facturées', totalTTC - totalHT],
+    ['Total TTC facturé', totalTTC],
+    ['Paiements encaissés', totalPaye],
+    ['Dépenses', totalDepenses],
+    ['Encaissements moins dépenses', totalPaye - totalDepenses],
+  ];
+  synthese.forEach(([label, value], i) => {
+    const row = wsSyn.getRow(4 + i);
+    row.values = [label, value];
+    if (i > 0) row.getCell(2).numFmt = FORMAT_MONTANT();
+    row.getCell(2).alignment = { horizontal: 'right' };
+    row.getCell(1).font = { bold: i === synthese.length - 1 };
+  });
+  wsSyn.columns = [{ width: 34 }, { width: 20 }];
 
   res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   res.setHeader('Content-Disposition', `attachment; filename="oryxa-export-${new Date().toISOString().slice(0, 10)}.xlsx"`);

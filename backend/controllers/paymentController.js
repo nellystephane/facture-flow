@@ -148,3 +148,65 @@ exports.deletePayment = asyncHandler(async (req, res) => {
   await syncInvoiceStatus(invoiceId);
   res.json({ message: 'Paiement supprimé' });
 });
+
+// ---- Rapprochement d'un relevé (Mobile Money / banque) ----
+
+exports.analyseReleve = asyncHandler(async (req, res) => {
+  const { releveKey, scoreCandidates, classify } = require('../utils/reconciliation');
+  const { lignes } = req.body;
+  const keys = lignes.map((l) => releveKey(l));
+  const deja = new Set((await Payment.find({ owner: req.userId, reference: { $in: keys.map((k) => `RELEVE:${k}`) } }).select('reference').lean()).map((p) => p.reference));
+
+  const factures = await Invoice.find({ owner: req.userId, statut: { $in: ['brouillon', 'envoyee', 'vue', 'en_retard'] } })
+    .populate('client', 'nom entreprise').sort({ dateEmission: -1 }).limit(400);
+  const ouvertes = [];
+  for (let i = 0; i < factures.length; i += 40) {
+    const lot = await Promise.all(factures.slice(i, i + 40).map(async (inv) => ({ inv, solde: await getInvoiceBalance(inv) })));
+    lot.forEach(({ inv, solde }) => {
+      if (normalizeDevise(inv.devise) === 'XOF' && solde.reste > 0.5) ouvertes.push({ id: String(inv._id), numero: inv.numero, reste: solde.reste, client: { nom: inv.client?.nom, entreprise: inv.client?.entreprise } });
+    });
+  }
+
+  const resultats = lignes.map((ligne, index) => {
+    const key = keys[index];
+    if (deja.has(`RELEVE:${key}`)) return { index, key, statut: 'deja_importe', candidats: [] };
+    const candidats = scoreCandidates(ligne, ouvertes);
+    return { index, key, statut: classify(candidats), candidats };
+  });
+  res.json({ resultats, facturesOuvertes: ouvertes.length });
+});
+
+exports.confirmerReleve = asyncHandler(async (req, res) => {
+  const { rapprochements } = req.body;
+  const crees = [];
+  const erreurs = [];
+  for (const [index, r] of rapprochements.entries()) {
+    const reference = `RELEVE:${r.key}`;
+    if (await Payment.exists({ owner: req.userId, reference })) { erreurs.push({ index, message: 'Cette ligne du relevé est déjà enregistrée.' }); continue; }
+    const invoice = await Invoice.findOne({ _id: r.invoice, owner: req.userId });
+    if (!invoice) { erreurs.push({ index, message: 'Facture introuvable.' }); continue; }
+    if (invoice.statut === 'annulee') { erreurs.push({ index, message: `La facture ${invoice.numero} est annulée.` }); continue; }
+    const avant = await getInvoiceBalance(invoice);
+    if (r.montant > avant.reste + 0.5) { erreurs.push({ index, message: `Le montant dépasse le reste à payer de la facture ${invoice.numero}.` }); continue; }
+    const payment = await Payment.create({
+      owner: req.userId,
+      invoice: invoice._id,
+      montant: r.montant,
+      devise: normalizeDevise(invoice.devise),
+      tauxChange: 1,
+      montantFacture: r.montant,
+      montantClientPaye: r.montant,
+      methode: r.methode || 'virement',
+      origine: 'manuel',
+      statut: 'complete',
+      date: r.date,
+      reference,
+      note: `Rapproché depuis un relevé${r.libelle ? ` : ${r.libelle}` : ''}`.slice(0, 1000),
+      receiptNumber: await nextReceiptNumber(req.userId),
+    });
+    await syncInvoiceStatus(invoice);
+    crees.push({ index, payment: payment._id, facture: invoice.numero });
+    enregistrerActivite(req, { action: 'paiement.rapproche', ressource: 'paiement', ressourceId: payment._id, details: `Paiement de ${r.montant} rapproché sur la facture ${invoice.numero}` });
+  }
+  res.status(201).json({ crees, erreurs });
+});

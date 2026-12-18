@@ -74,7 +74,7 @@ const userSchema = new mongoose.Schema({
   // Voir middleware/auth.js qui résout `req.userId` vers le bon espace de
   // travail à chaque requête.
   compteProprietaire: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
-  role: { type: String, enum: ['proprietaire', 'admin', 'collaborateur'], default: 'proprietaire' },
+  role: { type: String, enum: ['proprietaire', 'admin', 'collaborateur', 'comptable'], default: 'proprietaire' },
   // Suspension par un admin PLATEFORME (voir middleware/adminAuth.js) — à ne
   // pas confondre avec le champ `role` ci-dessus, qui décrit un rôle
   // D'ÉQUIPE au sein d'un même espace de travail Business.

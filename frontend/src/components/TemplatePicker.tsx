@@ -11,6 +11,10 @@ export const PDF_TEMPLATES = [
   { id: 'corporate', label: 'Corporate', desc: 'Tableau quadrillé, total sur bandeau' },
   { id: 'signature', label: 'Signature', desc: 'Bordeaux, italique, montant en grand' },
   { id: 'noir', label: 'Noir', desc: 'Mono, encre pure, bandeau inversé' },
+  { id: 'savane', label: 'Savane', desc: 'Sobre et universel, filet vert émeraude' },
+  { id: 'safran', label: 'Safran', desc: 'Sobre et universel, filet ambre chaud' },
+  { id: 'ocean', label: 'Océan', desc: 'Grille de blocs, bleu-vert profond' },
+  { id: 'terracotta', label: 'Terracotta', desc: 'Papier crème, serif, touche terre cuite' },
 ] as const;
 
 export type PdfTemplateId = (typeof PDF_TEMPLATES)[number]['id'];
@@ -19,18 +23,28 @@ const INK = '#2a2c33';
 const SOFT = '#c9ccd4';
 
 /** Miniatures vectorielles des mises en page (aperçu schématique, pas le rendu réel). */
-function Thumb({ id }: { id: string }): ReactNode {
+const THUMB_ALIAS: Record<string, { base: string; accent: string }> = {
+  savane: { base: 'classique', accent: '#1f7a4d' },
+  safran: { base: 'classique', accent: '#b7791f' },
+  ocean: { base: 'moderne', accent: '#0e7490' },
+  terracotta: { base: 'atelier', accent: '#b4532a' },
+};
+
+function Thumb({ id: rawId }: { id: string }): ReactNode {
+  const alias = THUMB_ALIAS[rawId];
+  const id = alias ? alias.base : rawId;
+  const A = alias?.accent;
   const lines = (x: number, y: number, n: number, w = 40, c = SOFT, gap = 5) =>
     Array.from({ length: n }, (_, i) => <rect key={i} x={x} y={y + i * gap} width={Math.max(2, w - (i % 3) * 6)} height="1.6" rx=".8" fill={c} />);
   switch (id) {
     case 'classique':
-      return <g><rect x="8" y="8" width="18" height="3" fill={INK} /><rect x="8" y="14" width="10" height="1.6" fill="#d9524d" /><rect x="38" y="8" width="14" height="1.6" fill="#d9524d" />{lines(8, 30, 6, 44)}<rect x="30" y="66" width="22" height="2" fill={INK} /></g>;
+      return <g><rect x="8" y="8" width="18" height="3" fill={INK} /><rect x="8" y="14" width="10" height="1.6" fill={A ?? '#d9524d'} /><rect x="38" y="8" width="14" height="1.6" fill={A ?? '#d9524d'} />{lines(8, 30, 6, 44)}<rect x="30" y="66" width="22" height="2" fill={INK} /></g>;
     case 'moderne':
-      return <g><rect x="8" y="8" width="16" height="3" fill={INK} /><rect x="36" y="8" width="16" height="4" fill="#2447d6" /><rect x="8" y="22" width="20" height="10" fill="none" stroke="#2447d6" strokeWidth=".6" /><rect x="32" y="22" width="20" height="10" fill="none" stroke={SOFT} strokeWidth=".6" />{lines(8, 40, 5, 44)}<rect x="34" y="66" width="18" height="4" rx="2" fill="#2447d6" /></g>;
+      return <g><rect x="8" y="8" width="16" height="3" fill={INK} /><rect x="36" y="8" width="16" height="4" fill={A ?? '#2447d6'} /><rect x="8" y="22" width="20" height="10" fill="none" stroke={A ?? '#2447d6'} strokeWidth=".6" /><rect x="32" y="22" width="20" height="10" fill="none" stroke={SOFT} strokeWidth=".6" />{lines(8, 40, 5, 44)}<rect x="34" y="66" width="18" height="4" rx="2" fill={A ?? '#2447d6'} /></g>;
     case 'minimal':
       return <g>{lines(8, 10, 2, 16, INK, 5)}{lines(8, 34, 5, 44, '#e2e3e8', 7)}<rect x="38" y="70" width="14" height="1.6" fill={INK} /></g>;
     case 'atelier':
-      return <g><rect width="60" height="80" fill="#faf6ee" /><rect x="8" y="10" width="16" height="3" fill="#26221c" /><rect x="32" y="9" width="20" height="5" fill="#2f5d4b" opacity=".8" />{Array.from({ length: 5 }, (_, i) => <line key={i} x1="8" x2="52" y1={34 + i * 7} y2={34 + i * 7} stroke="#b9ae99" strokeDasharray=".6 2" />)}<line x1="30" x2="52" y1="70" y2="70" stroke="#26221c" /><line x1="30" x2="52" y1="72" y2="72" stroke="#26221c" /></g>;
+      return <g><rect width="60" height="80" fill="#faf6ee" /><rect x="8" y="10" width="16" height="3" fill="#26221c" /><rect x="32" y="9" width="20" height="5" fill={A ?? '#2f5d4b'} opacity=".8" />{Array.from({ length: 5 }, (_, i) => <line key={i} x1="8" x2="52" y1={34 + i * 7} y2={34 + i * 7} stroke="#b9ae99" strokeDasharray=".6 2" />)}<line x1="30" x2="52" y1="70" y2="70" stroke="#26221c" /><line x1="30" x2="52" y1="72" y2="72" stroke="#26221c" /></g>;
     case 'horizon':
       return <g><rect x="0" y="0" width="16" height="80" fill="#16283d" /><rect x="3" y="8" width="9" height="2" fill="#fff" opacity=".9" />{lines(3, 40, 4, 10, '#fff', 5).map((e, i) => <g key={i} opacity=".4">{e}</g>)}<rect x="22" y="8" width="20" height="3" fill={INK} />{lines(22, 30, 6, 32)}<rect x="34" y="66" width="18" height="3" fill="#16283d" /></g>;
     case 'prestige':

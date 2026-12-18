@@ -16,10 +16,15 @@ export interface Expense {
   fournisseur: string;
   methode: ExpenseMethode;
   note: string;
+  justificatifMime?: string;
+  justificatifNom?: string;
   createdAt: string;
 }
 
-export type ExpenseInput = Omit<Expense, '_id' | 'createdAt'>;
+// `justificatif` : image compressée (data URL) ; `null` retire le justificatif existant.
+export type ExpenseInput = Omit<Expense, '_id' | 'createdAt' | 'justificatifMime' | 'justificatifNom'> & {
+  justificatif?: { data: string; nom: string } | null;
+};
 
 export interface ExpensesSummary {
   totalMois: number;
@@ -47,3 +52,5 @@ export const getExpensesSummary = () => api.get<ExpensesSummary>('/expenses/summ
 export const createExpense = (data: ExpenseInput) => api.post<Expense>('/expenses', data);
 export const updateExpense = (id: string, data: Partial<ExpenseInput>) => api.put<Expense>(`/expenses/${id}`, data);
 export const deleteExpense = (id: string) => api.delete(`/expenses/${id}`);
+// (image ou PDF)
+export const getExpenseJustificatif = (id: string) => api.get<{ data: string; mime: string; nom: string }>(`/expenses/${id}/justificatif`);

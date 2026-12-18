@@ -47,3 +47,18 @@ export interface ClientHistorique {
 }
 
 export const getClientHistorique = (id: string) => api.get<ClientHistorique>(`/clients/${id}/historique`);
+
+export interface ClientImportReport {
+  dryRun: boolean;
+  total: number;
+  aCreer: number;
+  crees: number;
+  doublons: { ligne: number; nom: string; raison: string }[];
+  erreurs: { ligne: number; message: string }[];
+  avertissements: { ligne: number; nom: string; message: string }[];
+  ignoresLimite: number;
+  vides: number;
+  limitePlan: number | null;
+}
+export const importClients = (rows: Record<string, string>[], dryRun: boolean) =>
+  api.post<ClientImportReport>('/clients/import', { rows, dryRun });

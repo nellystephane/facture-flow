@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Wallet, Search, Trash2, TrendingUp, Receipt } from 'lucide-react';
+import { Wallet, Search, Trash2, TrendingUp, Receipt, FileSpreadsheet } from 'lucide-react';
 import { getPayments, getPaymentsStats, deletePayment, paymentReceiptUrl, type PaymentsStats } from '../api/payments';
 import type { Payment } from '../types';
 import PageHeader from '../components/ui/PageHeader';
@@ -9,6 +9,7 @@ import EmptyState from '../components/ui/EmptyState';
 import StatCard from '../components/ui/StatCard';
 import ConfirmDialog from '../components/ui/ConfirmDialog';
 import PdfPreviewModal from '../components/PdfPreviewModal';
+import ReleveModal from '../components/ReleveModal';
 import Pagination from '../components/ui/Pagination';
 import { useToast } from '../contexts/ToastContext';
 import { formatFCFA, formatDate, METHODE_LABEL, apiError } from '../utils/format';
@@ -27,6 +28,7 @@ export default function Payments() {
   const [soldeRetirable, setSoldeRetirable] = useState(0);
   const [payoutEnCours, setPayoutEnCours] = useState(false);
   const [previewPayment, setPreviewPayment] = useState<Payment | null>(null);
+  const [releveOpen, setReleveOpen] = useState(false);
   const { toast } = useToast();
 
   const load = () => {
@@ -75,7 +77,7 @@ export default function Payments() {
         title="Paiements"
         subtitle={`${total} paiement(s) enregistré(s)`}
         icon={<Wallet size={20} />}
-        actions={<ChartButton metrics={['encaissements', 'repartition_methodes']} title="Analyser mes paiements" />}
+        actions={<div className="flex flex-wrap gap-2"><button type="button" className="btn-ghost text-sm" onClick={() => setReleveOpen(true)}><FileSpreadsheet size={16} /> Rapprocher un relevé</button><ChartButton metrics={['encaissements', 'repartition_methodes']} title="Analyser mes paiements" /></div>}
       />
 
       <div className="glass-card p-5 mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -162,6 +164,7 @@ export default function Payments() {
         filename={`Recu-${typeof previewPayment?.invoice === 'object' ? previewPayment.invoice.numero : previewPayment?._id}.pdf`}
       />
 
+      <ReleveModal open={releveOpen} onClose={() => setReleveOpen(false)} onDone={() => { load(); loadStats(); }} />
       <ConfirmDialog
         open={!!toDelete} title="Supprimer le paiement"
         message={`Supprimer ce paiement de ${formatFCFA(toDelete?.montant, toDelete?.devise)} ?`}

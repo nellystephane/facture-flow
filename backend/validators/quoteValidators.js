@@ -20,7 +20,7 @@ const quoteBase = {
   devise: z.string().trim().max(10).optional(),
   tauxChange: z.coerce.number().positive('Le taux de change doit être positif.').optional(),
   statut: z.enum(STATUTS).optional(),
-  template: z.enum(['classique', 'moderne', 'minimal', 'atelier', 'horizon', 'prestige', 'corporate', 'signature', 'noir']).optional(),
+  template: z.enum(['classique', 'moderne', 'minimal', 'atelier', 'horizon', 'prestige', 'corporate', 'signature', 'noir', 'savane', 'ocean', 'terracotta', 'safran']).optional(),
 };
 
 const createQuoteSchema = z.object(quoteBase).strip();

@@ -19,7 +19,7 @@ export default function Equipe() {
   const [activite, setActivite] = useState<ActivityLogEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [inviteOpen, setInviteOpen] = useState(false);
-  const [form, setForm] = useState({ nom: '', email: '', role: 'collaborateur' as 'admin' | 'collaborateur' });
+  const [form, setForm] = useState({ nom: '', email: '', role: 'collaborateur' as 'admin' | 'collaborateur' | 'comptable' });
   const [inviting, setInviting] = useState(false);
   const [toRemove, setToRemove] = useState<TeamMember | null>(null);
   const [removing, setRemoving] = useState(false);
@@ -55,7 +55,7 @@ export default function Equipe() {
     finally { setInviting(false); }
   };
 
-  const handleRoleChange = async (id: string, role: 'admin' | 'collaborateur') => {
+  const handleRoleChange = async (id: string, role: 'admin' | 'collaborateur' | 'comptable') => {
     try {
       await updateMemberRole(id, role);
       toast('Rôle mis à jour');
@@ -126,7 +126,7 @@ export default function Equipe() {
                     {m.role === 'proprietaire' ? (
                       <span className="badge badge-payee"><ShieldCheck size={12} className="inline mr-1" />Propriétaire</span>
                     ) : (
-                      <Select value={m.role} onChange={(v) => handleRoleChange(m.id, v as 'admin' | 'collaborateur')} options={[{value:'admin',label:'Administrateur'},{value:'collaborateur',label:'Collaborateur'}]} className="!py-1.5 !text-xs w-auto" />
+                      <Select value={m.role} onChange={(v) => handleRoleChange(m.id, v as 'admin' | 'collaborateur' | 'comptable')} options={[{value:'admin',label:'Administrateur'},{value:'collaborateur',label:'Collaborateur'},{value:'comptable',label:'Comptable (lecture seule)'}]} className="!py-1.5 !text-xs w-auto" />
                     )}
                   </td>
                   <td className="px-5 py-4">
@@ -177,7 +177,7 @@ export default function Equipe() {
           </div>
           <div>
             <label className="field-label">Rôle</label>
-            <Select value={form.role} onChange={(v) => setForm((f) => ({ ...f, role: v as 'admin' | 'collaborateur' }))} options={[{value:'collaborateur',label:'Collaborateur — utilise Oryxa au quotidien'},{value:'admin',label:"Administrateur — peut aussi gérer l'équipe et l'abonnement"}]} />
+            <Select value={form.role} onChange={(v) => setForm((f) => ({ ...f, role: v as 'admin' | 'collaborateur' | 'comptable' }))} options={[{value:'collaborateur',label:'Collaborateur — utilise Oryxa au quotidien'},{value:'admin',label:"Administrateur — peut aussi gérer l'équipe et l'abonnement"},{value:'comptable',label:'Comptable — consulte et exporte, ne modifie rien'}]} />
           </div>
           <button type="submit" disabled={inviting} className="btn-primary w-full justify-center">
             {inviting ? <Loader2 size={16} className="animate-spin" /> : <UserPlus size={16} />} Envoyer l'invitation

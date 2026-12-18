@@ -24,12 +24,15 @@ export default function DevisPublic() {
       .finally(() => setLoading(false));
   }, [token]);
 
+  const [signataire, setSignataire] = useState('');
+
   const handleAccepter = async () => {
     if (!token) return;
+    if (!signataire.trim()) { setError('Indiquez votre nom pour accepter ce devis.'); return; }
     setSubmitting(true);
     setError('');
     try {
-      const res = await respondPublicQuote(token, { action: 'accepter' });
+      const res = await respondPublicQuote(token, { action: 'accepter', signataire: signataire.trim() });
       setData((d) => (d ? { ...d, quote: res.data.quote } : d));
       setResultat('accepte');
     } catch (err) {
@@ -147,6 +150,8 @@ export default function DevisPublic() {
           ) : (
             <div className="space-y-2.5">
               {error && <p className="text-sm text-[#d9524d] bg-[#d9524d]/5 rounded-lg p-2.5">{error}</p>}
+              <div><label className="field-label">Votre nom (vaut signature)</label><input className="field" value={signataire} maxLength={120} onChange={(e) => setSignataire(e.target.value)} placeholder="Nom et prénom" /></div>
+              <p className="text-[11px] text-gray-500">En acceptant, vous confirmez l’accord sur ce devis. Votre nom, la date et votre adresse de connexion sont enregistrés.</p>
               <button onClick={handleAccepter} disabled={submitting} className="btn-primary w-full justify-center text-sm">
                 {submitting ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle2 size={16} />}
                 Accepter ce devis

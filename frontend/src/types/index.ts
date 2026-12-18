@@ -36,7 +36,7 @@ export interface User {
   abonnement?: AbonnementInfo;
   estPremium?: boolean;
   emailVerifie?: boolean;
-  role?: 'proprietaire' | 'admin' | 'collaborateur';
+  role?: 'proprietaire' | 'admin' | 'collaborateur' | 'comptable';
   estCollaborateur?: boolean;
 }
 
@@ -156,6 +156,7 @@ export interface Quote {
   dateVue?: string;
   demandeInfo?: { message: string; date: string } | null;
   invoiceGeneree?: string | null;
+  acceptation?: { signataire?: string; date?: string | null; ip?: string };
 }
 
 export type MethodePaiement =
@@ -227,7 +228,7 @@ export interface ComparatifLigne {
 export interface Permissions {
   plan: 'gratuit' | 'pro' | 'business';
   planNom: string;
-  role: 'proprietaire' | 'admin' | 'collaborateur';
+  role: 'proprietaire' | 'admin' | 'collaborateur' | 'comptable';
   facturation: { limite: number | null; utilisees: number; illimitee: boolean };
   limites?: { devisMois: number | null; clients: number | null };
   peutUtiliserFacturationExpress: boolean;
@@ -245,7 +246,7 @@ export interface TeamMember {
   id: string;
   nom: string;
   email: string;
-  role: 'proprietaire' | 'admin' | 'collaborateur';
+  role: 'proprietaire' | 'admin' | 'collaborateur' | 'comptable';
   emailVerifie: boolean;
   dateAjout?: string;
   estActeur?: boolean;

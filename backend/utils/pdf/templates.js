@@ -94,13 +94,13 @@ const classique = {
 };
 
 // ---------------------------------------------------------------- 2. MODERNE
-const moderne = {
-  id: 'moderne', x0: 48, x1: 547, top: 60, bottom: 790,
-  ink: '#101114', muted: '#6c6f78', hair: '#dcdde2', accent: '#2447d6',
+const makeModerne = (P) => ({
+  id: P.id, x0: 48, x1: 547, top: 60, bottom: 790,
+  ink: P.ink, muted: '#6c6f78', hair: '#dcdde2', accent: P.accent,
   fonts: { body: H, bold: HB, num: H, numBold: HB },
-  table: { head: { size: 6.8, color: '#101114', font: HB, cs: 0.9, h: 24, rules: [{ pos: 'top', color: '#101114', w: 1.2 }, { pos: 'bottom', color: '#dcdde2', w: 0.5 }] }, row: { size: 9, minH: 28, padY: 9, rule: { color: '#e9eaee', w: 0.4 } } },
-  totals: { mode: 'rule', w: 218, ruleColor: '#101114', totalColor: '#2447d6' },
-  pay: { style: 'pill', color: '#2447d6' },
+  table: { head: { size: 6.8, color: P.ink, font: HB, cs: 0.9, h: 24, rules: [{ pos: 'top', color: P.ink, w: 1.2 }, { pos: 'bottom', color: '#dcdde2', w: 0.5 }] }, row: { size: 9, minH: 28, padY: 9, rule: { color: '#e9eaee', w: 0.4 } } },
+  totals: { mode: 'rule', w: 218, ruleColor: P.ink, totalColor: P.accent },
+  pay: { style: 'pill', color: P.accent },
   chrome(ctx) { pageFooter(ctx); },
   header(ctx) {
     const { pdf, m, T } = ctx;
@@ -146,7 +146,9 @@ const moderne = {
     }
     return y + 18;
   },
-};
+});
+const moderne = makeModerne({ id: 'moderne', accent: '#2447d6', ink: '#101114' });
+const ocean = makeModerne({ id: 'ocean', accent: '#0e7490', ink: '#0b1f2a' });
 
 // ---------------------------------------------------------------- 3. MINIMAL
 const minimal = {
@@ -186,13 +188,13 @@ const minimal = {
 };
 
 // ---------------------------------------------------------------- 4. ATELIER
-const atelier = {
-  id: 'atelier', x0: 58, x1: 537, top: 64, bottom: 776,
-  ink: '#26221c', muted: '#7d756a', hair: '#d9d0bf', accent: '#2f5d4b', bg: '#faf6ee',
+const makeAtelier = (P) => ({
+  id: P.id, x0: 58, x1: 537, top: 64, bottom: 776,
+  ink: '#26221c', muted: '#7d756a', hair: '#d9d0bf', accent: P.accent, bg: '#faf6ee',
   fonts: { body: TR, bold: TB, num: TR, numBold: TB },
   table: { head: { size: 9, color: '#7d756a', font: TI, cs: 0, h: 24, rules: [{ pos: 'bottom', color: '#8c8272', w: 0.5, dash: [0.6, 2.2] }] }, row: { size: 10.4, minH: 31, padY: 10, rule: { color: '#b9ae99', w: 0.5, dash: [0.6, 2.2] } } },
-  totals: { mode: 'double', w: 220, ruleColor: '#26221c', totalColor: '#2f5d4b', totalFont: TB },
-  pay: { style: 'pill', color: '#2f5d4b', font: TI },
+  totals: { mode: 'double', w: 220, ruleColor: '#26221c', totalColor: P.accent, totalFont: TB },
+  pay: { style: 'pill', color: P.accent, font: TI },
   chrome(ctx) {
     const { pdf, T } = ctx;
     pdf.rect(0, 0, PAGE_W, PAGE_H).fill(T.bg);
@@ -227,7 +229,9 @@ const atelier = {
     if (m.objet) { put(pdf, m.objet, T.x0, ly + 8, { font: TI, size: 10, color: T.ink, w: 280 }); ly += 10 + heightOf(pdf, m.objet, { font: TI, size: 10, w: 280 }); }
     return Math.max(ly, ry) + 26;
   },
-};
+});
+const atelier = makeAtelier({ id: 'atelier', accent: '#2f5d4b' });
+const terracotta = makeAtelier({ id: 'terracotta', accent: '#b4532a' });
 
 // ---------------------------------------------------------------- 5. HORIZON
 const HZ_SIDE = '#16283d';
@@ -471,7 +475,11 @@ const noir = {
   },
 };
 
-const TEMPLATES = { classique, moderne, minimal, atelier, horizon, prestige, corporate, signature, noir };
+// Variantes de couleur de mises en page éprouvées (mêmes compositions, autres teintes).
+const savane = { ...classique, id: 'savane', accent: '#1f7a4d', pay: { ...classique.pay, color: '#1f7a4d' } };
+const safran = { ...classique, id: 'safran', accent: '#b7791f', pay: { ...classique.pay, color: '#b7791f' } };
+
+const TEMPLATES = { classique, moderne, minimal, atelier, horizon, prestige, corporate, signature, noir, savane, ocean, terracotta, safran };
 
 function templateOf(id) { return TEMPLATES[id] || classique; }
 

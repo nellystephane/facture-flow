@@ -175,6 +175,7 @@ exports.getPublicQuote = asyncHandler(async (req, res) => {
 exports.respondPublicQuote = asyncHandler(async (req, res) => {
   if (!tokenPublicValide(req.params.token)) return res.status(404).json({ message: 'Lien public invalide.' });
   const { action, message } = req.body;
+  const signataire = String(req.body.signataire || '').replace(/\s+/g, ' ').trim().slice(0, 120);
   if (!['accepter', 'demander_infos'].includes(action)) {
     return res.status(400).json({ message: 'Action invalide.' });
   }
@@ -189,6 +190,7 @@ exports.respondPublicQuote = asyncHandler(async (req, res) => {
   const publicBase = (process.env.CLIENT_URL_PUBLIC || (process.env.CLIENT_URL || '').split(',')[0] || '').replace(/\/$/, '');
 
   if (action === 'accepter') {
+    if (!signataire) return res.status(400).json({ message: 'Indiquez votre nom pour accepter ce devis.' });
     // On génère automatiquement une facture brouillon à partir du devis
     // accepté — jamais envoyée automatiquement au client : le propriétaire
     // du compte la relit et l'envoie lui-même quand il est prêt (voir
@@ -198,7 +200,7 @@ exports.respondPublicQuote = asyncHandler(async (req, res) => {
     // deux retries réseau de créer deux factures.
     const verrou = await Quote.findOneAndUpdate(
       { _id: quote._id, statut: { $ne: 'accepte' }, publicAccessRevoked: { $ne: true } },
-      { $set: { statut: 'accepte' } },
+      { $set: { statut: 'accepte', acceptation: { signataire, date: new Date(), ip: String(req.ip || '').slice(0, 64) } } },
       { returnDocument: 'after' }
     );
     if (!verrou) return res.status(409).json({ message: 'Ce devis a déjà été accepté.' });

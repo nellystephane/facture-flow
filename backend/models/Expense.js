@@ -11,6 +11,10 @@ const expenseSchema = new mongoose.Schema({
   fournisseur: { type: String, default: '', trim: true },
   methode: { type: String, enum: ['especes', 'mtn_money', 'moov_money', 'carte', 'virement', 'autre'], default: 'especes' },
   note: { type: String, default: '' },
+  // Justificatif (photo du reçu) : l'image n'est jamais renvoyée dans les listes (select: false), seulement à la demande.
+  justificatifData: { type: String, default: '', select: false },
+  justificatifMime: { type: String, default: '' },
+  justificatifNom: { type: String, default: '', trim: true },
   createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
 }, { timestamps: true });
 

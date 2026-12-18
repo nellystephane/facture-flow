@@ -8,7 +8,7 @@ const { permissionsDe } = require('../utils/permissions');
 const asyncHandler = require('../middleware/asyncHandler');
 
 const DUREE_CODE_MS = 15 * 60 * 1000;
-const ROLE_LABEL = { admin: 'Administrateur', collaborateur: 'Collaborateur' };
+const ROLE_LABEL = { admin: 'Administrateur', collaborateur: 'Collaborateur', comptable: 'Comptable (lecture seule)' };
 
 function genererCode() {
   return String(crypto.randomInt(0, 1000000)).padStart(6, '0');
@@ -37,7 +37,7 @@ exports.getMembers = asyncHandler(async (req, res) => {
 exports.inviteMember = asyncHandler(async (req, res) => {
   const { nom, email: emailAddr, role } = req.body;
   if (!nom || !emailAddr) return res.status(400).json({ message: 'Nom et email requis.' });
-  if (!['admin', 'collaborateur'].includes(role)) {
+  if (!['admin', 'collaborateur', 'comptable'].includes(role)) {
     return res.status(400).json({ message: 'Rôle invalide (admin ou collaborateur).' });
   }
 
@@ -105,7 +105,7 @@ exports.inviteMember = asyncHandler(async (req, res) => {
 
 exports.updateMemberRole = asyncHandler(async (req, res) => {
   const { role } = req.body;
-  if (!['admin', 'collaborateur'].includes(role)) {
+  if (!['admin', 'collaborateur', 'comptable'].includes(role)) {
     return res.status(400).json({ message: 'Rôle invalide (admin ou collaborateur).' });
   }
   if (req.params.id === req.userId) {

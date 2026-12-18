@@ -22,7 +22,7 @@ const TYPE_HELP: Record<string, string> = {
 const GROUP_LABELS: Record<string, string> = { A: 'Exonéré', B: 'Taxable (TVA)', C: 'Exportation de produits taxables', D: 'Taxable, régime d’exception', E: 'Régime TPS' };
 import { usePermissions } from '../contexts/PermissionsContext';
 import DeviseField from '../components/DeviseField';
-import TemplatePicker from '../components/TemplatePicker';
+import TemplateChooser from '../components/TemplateChooser';
 import { formatFCFA as formatBase, todayISO, addDays, deviseInfo, totalHT, totalTTC, apiError } from '../utils/format';
 import { getEmecefOptions, prepareEmecefInvoice, type EmecefOptions } from '../api/emecef';
 
@@ -451,9 +451,9 @@ export default function InvoiceForm() {
 
           {/* Modèle de PDF */}
           <div className="glass-card p-6">
-            <h3 className="font-bold text-[#0a0a0c] dark:text-white mb-1">Modèle de PDF</h3>
-            <p className="text-xs text-gray-400 dark:text-gray-500 mb-4">L'apparence de la facture une fois téléchargée ou envoyée par email.</p>
-            <TemplatePicker value={form.template} onChange={(id) => update('template', id)} allowed={permissions?.modelesFactureDisponibles} lockedLabel="Plan Pro" />
+            <h3 className="font-bold text-[#0a0a0c] dark:text-white mb-1">Format de votre facture</h3>
+            <p className="text-xs text-gray-400 dark:text-gray-500 mb-4">Choisissez l'apparence de la facture une fois téléchargée ou envoyée par e-mail.</p>
+            <TemplateChooser value={form.template} onChange={(id) => update('template', id)} allowed={permissions?.modelesFactureDisponibles} lockedLabel="Plan Pro" documentLabel="facture" />
           </div>
         </div>
 

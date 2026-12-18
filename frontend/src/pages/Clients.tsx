@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Users, Plus, Search, Pencil, Trash2, Mail, Phone, MapPin, Building2, FileText } from 'lucide-react';
+import { Users, Plus, Search, Pencil, Trash2, Mail, Phone, MapPin, Building2, FileText, Upload } from 'lucide-react';
 import { getClients, deleteClient } from '../api/clients';
 import type { Client } from '../types';
 import PageHeader from '../components/ui/PageHeader';
@@ -8,6 +8,7 @@ import ChartButton from '../components/charts/ChartButton';
 import EmptyState from '../components/ui/EmptyState';
 import ConfirmDialog from '../components/ui/ConfirmDialog';
 import Pagination from '../components/ui/Pagination';
+import ClientImportModal from '../components/ClientImportModal';
 import { useToast } from '../contexts/ToastContext';
 import { apiError } from '../utils/format';
 
@@ -20,6 +21,7 @@ export default function Clients() {
   const [total, setTotal] = useState(0);
   const [toDelete, setToDelete] = useState<Client | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const { toast } = useToast();
 
   const load = () => {
@@ -71,6 +73,7 @@ export default function Clients() {
         actions={
           <>
             <ChartButton metrics={['nouveaux_clients', 'top_clients']} title="Analyser mes clients" />
+            <button type="button" className="btn-ghost text-sm" onClick={() => setImportOpen(true)}><Upload size={16} /> Importer</button>
             <Link to="/app/clients/new" className="btn-primary text-sm">
               <Plus size={18} /> Ajouter un client
             </Link>
@@ -146,6 +149,7 @@ export default function Clients() {
 
       <Pagination page={page} totalPages={totalPages} total={total} onChange={setPage} />
 
+      <ClientImportModal open={importOpen} onClose={() => setImportOpen(false)} onDone={() => { setPage(1); load(); }} />
       <ConfirmDialog
         open={!!toDelete}
         title="Supprimer le client"

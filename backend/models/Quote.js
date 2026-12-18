@@ -22,7 +22,7 @@ const quoteSchema = new mongoose.Schema({
   notes: { type: String, default: '' },
   // Même système de modèles que les factures : le Gratuit reste classique,
   // Pro/Business peuvent choisir un modèle avant l'envoi.
-  template: { type: String, enum: ['classique', 'moderne', 'minimal', 'atelier', 'horizon', 'prestige', 'corporate', 'signature', 'noir'], default: 'classique' },
+  template: { type: String, enum: ['classique', 'moderne', 'minimal', 'atelier', 'horizon', 'prestige', 'corporate', 'signature', 'noir', 'savane', 'ocean', 'terracotta', 'safran'], default: 'classique' },
   statut: {
     type: String,
     enum: ['brouillon', 'envoye', 'accepte', 'refuse', 'expire'],
@@ -43,6 +43,12 @@ const quoteSchema = new mongoose.Schema({
   // (voir publicController.respondPublicQuote) — en statut brouillon,
   // jamais envoyée automatiquement : l'utilisateur la relit avant envoi.
   invoiceGeneree: { type: mongoose.Schema.Types.ObjectId, ref: 'Invoice', default: null },
+  // Trace de l'acceptation en ligne (signature électronique simple) : qui, quand, depuis quelle adresse.
+  acceptation: {
+    signataire: { type: String, default: '', trim: true },
+    date: { type: Date, default: null },
+    ip: { type: String, default: '' },
+  },
 }, { timestamps: true, toJSON: { virtuals: true }, toObject: { virtuals: true } });
 
 quoteSchema.virtual('totalHT').get(function () {

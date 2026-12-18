@@ -11,6 +11,11 @@ const base = {
   fournisseur: optionalText(200),
   methode: z.enum(METHODES, { errorMap: () => ({ message: 'Moyen de paiement invalide.' }) }).default('especes'),
   note: optionalText(1000),
+  // Justificatif : photo compressée côté navigateur ou PDF (1 Mo maximum). `null` retire le justificatif.
+  justificatif: z.object({
+    data: z.string().max(1_400_000, 'Fichier trop lourd.').regex(/^data:(image\/(jpeg|png|webp)|application\/pdf);base64,[A-Za-z0-9+/=]+$/, 'Format non pris en charge (image JPEG, PNG, WebP ou PDF).'),
+    nom: optionalText(120),
+  }).nullable().optional(),
 };
 
 const createExpenseSchema = z.object(base).strip();

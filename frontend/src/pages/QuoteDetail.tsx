@@ -244,6 +244,7 @@ export default function QuoteDetail() {
             </div>
 
             {/* Convertir en facture */}
+            {quote.statut === 'accepte' && quote.acceptation?.signataire && <p className="text-xs text-gray-500 mt-4">Accepté par <strong>{quote.acceptation.signataire}</strong>{quote.acceptation.date ? ` le ${new Date(quote.acceptation.date).toLocaleString('fr-FR')}` : ''}{quote.acceptation.ip ? ` (adresse ${quote.acceptation.ip})` : ''}.</p>}
             {quote.statut === 'accepte' && quote.invoiceGeneree ? (
               <Link to={`/app/invoices/${quote.invoiceGeneree}`} className="btn-primary w-full justify-center mt-5">
                 <FileText size={16} /> Voir la facture générée

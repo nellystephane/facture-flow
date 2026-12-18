@@ -40,6 +40,10 @@ module.exports = async function (req, res, next) {
     req.userId = acteur.compteProprietaire ? String(acteur.compteProprietaire) : String(acteur._id);
     req.userRole = acteur.role;
     req.sessionId = decoded.sid || null;
+    // Rôle comptable : consultation et export uniquement.
+    if (acteur.role === 'comptable' && !require('../utils/rolePolicy').comptableAutorise(req.method, req.originalUrl)) {
+      return res.status(403).json({ message: 'Votre rôle « Comptable » est en lecture seule : vous pouvez consulter et exporter, pas modifier.', code: 'ROLE_LECTURE_SEULE' });
+    }
     next();
   } catch {
     res.status(401).json({ message: 'Token invalide' });

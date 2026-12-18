@@ -89,3 +89,31 @@ exports.deleteClient = asyncHandler(async (req, res) => {
   if (!client) return res.status(404).json({ message: 'Client introuvable' });
   res.json({ message: 'Client supprimé' });
 });
+
+// Import en masse. `dryRun: true` renvoie seulement le rapport (aucune écriture) pour permettre une vérification avant import.
+exports.importClients = asyncHandler(async (req, res) => {
+  const User = require('../models/User');
+  const { planEffectifDe } = require('../config/plans');
+  const { analyseClientRows } = require('../utils/clientImport');
+  const { rows, dryRun } = req.body;
+  const user = await User.findById(req.userId);
+  const plan = planEffectifDe(user);
+  const existing = await Client.find({ owner: req.userId }).select('nom entreprise ifu email telephone whatsapp').lean();
+  const capacity = plan.limiteClients === null ? null : Math.max(0, plan.limiteClients - existing.length);
+  const analysis = analyseClientRows(rows, existing, { capacity });
+  if (!dryRun && analysis.toCreate.length) {
+    await Client.insertMany(analysis.toCreate.map((c) => ({ ...c, owner: req.userId })), { ordered: false });
+  }
+  res.status(dryRun ? 200 : 201).json({
+    dryRun: Boolean(dryRun),
+    total: rows.length,
+    aCreer: analysis.toCreate.length,
+    crees: dryRun ? 0 : analysis.toCreate.length,
+    doublons: analysis.doublons,
+    erreurs: analysis.erreurs,
+    avertissements: analysis.avertissements,
+    ignoresLimite: analysis.ignoresLimite,
+    vides: analysis.vides,
+    limitePlan: plan.limiteClients,
+  });
+});

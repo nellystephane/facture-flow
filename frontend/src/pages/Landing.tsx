@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { useState, type ReactNode } from 'react';
-import { ArrowRight, BellRing, Banknote, BarChart3, FileText, Plus, Send, Users, Wallet, X, ShieldCheck, Smartphone, Lock } from 'lucide-react';
+import { ArrowRight, BellRing, BarChart3, FileText, FileSpreadsheet, Plus, Receipt, Send, Smartphone, Users, Wallet, X, Lock, MessageCircle } from 'lucide-react';
 import OryxaLogo from '../components/OryxaLogo';
 import Reveal from '../components/ui/Reveal';
 import { TemplateThumb } from '../components/TemplatePicker';
@@ -16,40 +16,50 @@ import { TemplateThumb } from '../components/TemplatePicker';
 type Tone = 'rouge' | 'vert' | 'ambre' | 'bleu';
 
 const ETAPES: { n: string; titre: string; texte: string; tone: Tone }[] = [
-  { n: '1', titre: 'Créez', texte: 'Un client, vos prestations, et le PDF est prêt. Numéros et totaux se font tout seuls.', tone: 'rouge' },
-  { n: '2', titre: 'Envoyez', texte: 'Par e-mail ou WhatsApp, avec un bouton Payer directement dans la facture.', tone: 'bleu' },
-  { n: '3', titre: 'Encaissez', texte: 'Votre client règle en Mobile Money ou par carte. L’argent arrive sur votre solde.', tone: 'vert' },
+  { n: '1', titre: 'Créez votre compte', texte: 'Inscrivez-vous avec votre adresse e-mail, indiquez le nom de votre entreprise et ajoutez votre logo.', tone: 'rouge' },
+  { n: '2', titre: 'Préparez votre facture', texte: 'Choisissez un client, ajoutez vos prestations ou reprenez un devis accepté. Oryxa calcule les totaux et génère le PDF.', tone: 'bleu' },
+  { n: '3', titre: 'Envoyez et suivez le paiement', texte: 'Envoyez la facture par e-mail ou par WhatsApp. Votre client peut payer en ligne et vous voyez le statut à jour.', tone: 'vert' },
 ];
 
-const GAINS: { titre: string; texte: string; tone: Tone; icon: typeof FileText }[] = [
-  { titre: 'Une facture en quelques clics', texte: 'Choisissez le client, ajoutez vos prestations, c’est parti. Les numéros, les totaux et le PDF se font tout seuls.', tone: 'rouge', icon: FileText },
-  { titre: 'Un client qui paie en la recevant', texte: 'La facture arrive avec un bouton Payer. Votre client règle depuis son téléphone, sans créer de compte.', tone: 'vert', icon: Wallet },
-  { titre: 'Les relances, c’est Oryxa', texte: 'Une facture en retard ? Votre client reçoit un rappel à 3, 7 et 15 jours. Vous n’avez plus à vous justifier de relancer.', tone: 'ambre', icon: BellRing },
-  { titre: 'Tous vos clients au même endroit', texte: 'Coordonnées, devis, factures, paiements : tout l’historique d’un client en une page.', tone: 'bleu', icon: Users },
-  { titre: 'Votre activité d’un coup d’œil', texte: 'Chiffre d’affaires, factures en attente, impayés, meilleurs clients. Sans sortir la calculatrice.', tone: 'bleu', icon: BarChart3 },
-  { titre: 'Votre argent, quand vous voulez', texte: 'Les paiements s’ajoutent à votre solde. Vous voyez ce qui est disponible et vous demandez votre retrait.', tone: 'vert', icon: Banknote },
+const FONCTIONS: { titre: string; texte: string; tone: Tone; icon: typeof FileText }[] = [
+  { titre: 'Devis et factures', texte: 'Numérotation automatique, TVA, remises et plusieurs devises. Un devis accepté par votre client se transforme en facture.', tone: 'rouge', icon: FileText },
+  { titre: 'Paiement en ligne', texte: 'Chaque facture peut contenir un lien de paiement : MTN Money, Moov Money ou carte bancaire. Votre client n’a pas besoin de créer de compte.', tone: 'vert', icon: Wallet },
+  { titre: 'Relances automatiques', texte: 'Quand une facture est en retard, Oryxa envoie des rappels par e-mail à votre client. Disponible avec le plan Pro.', tone: 'ambre', icon: BellRing },
+  { titre: 'Clients', texte: 'Une fiche par client avec l’historique de ses devis, factures et paiements. Importez votre liste existante depuis Excel ou un fichier CSV.', tone: 'bleu', icon: Users },
+  { titre: 'Dépenses et justificatifs', texte: 'Enregistrez vos dépenses par catégorie et joignez la photo ou le PDF du reçu pour ne rien perdre.', tone: 'ambre', icon: Receipt },
+  { titre: 'Tableau de bord', texte: 'Chiffre d’affaires, factures impayées, meilleurs clients : les chiffres de votre activité, à jour à chaque connexion.', tone: 'bleu', icon: BarChart3 },
+  { titre: 'Export pour votre comptable', texte: 'Un fichier Excel avec vos factures, paiements, dépenses et une synthèse. Le plan Business permet aussi d’inviter votre comptable en lecture seule.', tone: 'rouge', icon: FileSpreadsheet },
+  { titre: 'Sur téléphone', texte: 'Installez Oryxa sur l’écran d’accueil de votre téléphone et créez une facture où que vous soyez.', tone: 'vert', icon: Smartphone },
 ];
 
 const MODELES = [
-  { id: 'classique', nom: 'Classique' }, { id: 'atelier', nom: 'Atelier' }, { id: 'horizon', nom: 'Horizon' },
-  { id: 'prestige', nom: 'Prestige' }, { id: 'corporate', nom: 'Corporate' }, { id: 'noir', nom: 'Noir' },
+  { id: 'classique', nom: 'Classique' }, { id: 'savane', nom: 'Savane' }, { id: 'ocean', nom: 'Océan' }, { id: 'terracotta', nom: 'Terracotta' },
+  { id: 'atelier', nom: 'Atelier' }, { id: 'horizon', nom: 'Horizon' }, { id: 'prestige', nom: 'Prestige' }, { id: 'noir', nom: 'Noir' },
 ];
 
-const METIERS = ['Freelances et consultants', 'Artisans et prestataires', 'Commerçants et grossistes', 'Petites entreprises et agences'];
+const METIERS = ['Freelances et consultants', 'Artisans et prestataires de services', 'Commerçants et grossistes', 'Petites entreprises et agences'];
 
-const CONFIANCE: [string, string, typeof Lock][] = [
-  ['Vos données restent les vôtres', 'Vos clients et vos factures ne sont visibles que par vous et votre équipe.', Lock],
-  ['Paiements via FedaPay', 'Mobile Money et cartes, via un service de paiement reconnu dans la région.', ShieldCheck],
-  ['Sur téléphone comme sur ordinateur', 'Créez, envoyez et suivez depuis votre poche. Installez-le comme une application.', Smartphone],
+const FORMULES: { nom: string; texte: string; tone: Tone }[] = [
+  { nom: 'Gratuit', texte: '5 factures, 5 devis et 20 clients par mois, avec le modèle de PDF Classique. Pour découvrir Oryxa et facturer à petite échelle.', tone: 'bleu' },
+  { nom: 'Pro', texte: 'Factures, devis et clients sans limite. Tous les modèles de PDF, votre logo, les relances automatiques, les factures récurrentes, les statistiques et l’export comptable.', tone: 'rouge' },
+  { nom: 'Business', texte: 'Tout le plan Pro, avec jusqu’à 5 utilisateurs, des rôles (administrateur, collaborateur, comptable) et un support prioritaire.', tone: 'vert' },
+];
+
+const TERRAIN: [string, string, typeof Lock][] = [
+  ['Mobile Money et cartes', 'Vos clients paient en MTN Money, Moov Money ou par carte bancaire. Les paiements passent par FedaPay.', Wallet],
+  ['E-mail et WhatsApp', 'Envoyez vos documents par e-mail ou partagez-les en un clic sur WhatsApp, là où vos clients vous répondent.', MessageCircle],
+  ['Vos données restent les vôtres', 'Vos clients et vos factures ne sont visibles que par vous et les personnes que vous invitez.', Lock],
 ];
 
 const FAQ = [
-  { q: 'Mon client doit-il créer un compte pour payer ?', a: 'Non. Il ouvre le lien reçu avec la facture, choisit son moyen de paiement et règle. C’est tout.' },
-  { q: 'Quels moyens de paiement mes clients peuvent-ils utiliser ?', a: 'MTN Money, Moov Money et carte bancaire. Si un client vous paie en espèces ou par virement, vous l’enregistrez vous-même en une ligne.' },
-  { q: 'Combien ça coûte ?', a: 'Le plan gratuit permet de commencer : 5 factures, 5 devis et 20 clients par mois. Les plans Pro et Business enlèvent ces limites et ajoutent les relances automatiques, les statistiques avancées et le travail en équipe.' },
-  { q: 'Et pour la facture normalisée de la DGI ?', a: 'Elle est en cours de test chez nous. Nous l’annoncerons le jour où elle sera ouverte à tous, pas avant.' },
-  { q: 'Est-ce que je peux l’utiliser seul ?', a: 'Oui, c’est même fait pour ça. L’équipe (plusieurs utilisateurs) arrive avec le plan Business.' },
-  { q: 'Ça remplace mon comptable ?', a: 'Non, mais ça lui évite de vous demander où est passée la facture du 14.' },
+  { q: 'Oryxa est-il gratuit ?', a: 'Le plan gratuit permet de commencer, avec 5 factures, 5 devis et 20 clients par mois. Les plans Pro et Business retirent ces limites et ajoutent des fonctions comme les relances automatiques, tous les modèles de PDF et l’export comptable.' },
+  { q: 'Mon client doit-il créer un compte pour payer ?', a: 'Non. Il ouvre le lien reçu avec la facture, choisit son moyen de paiement et règle.' },
+  { q: 'Quels moyens de paiement mes clients peuvent-ils utiliser ?', a: 'MTN Money, Moov Money et carte bancaire. Si un client vous paie en espèces ou par virement, vous enregistrez le paiement vous-même en quelques secondes.' },
+  { q: 'Puis-je reprendre ma liste de clients existante ?', a: 'Oui. Vous pouvez copier vos clients depuis Excel ou choisir un fichier CSV. Oryxa vérifie le fichier avant l’import et ignore les doublons.' },
+  { q: 'Puis-je partager mes chiffres avec mon comptable ?', a: 'Oui. Vous exportez un fichier Excel pour la période de votre choix. Avec le plan Business, vous pouvez aussi inviter votre comptable avec un accès en lecture seule.' },
+  { q: 'La facture normalisée de la DGI est-elle disponible ?', a: 'Nous terminons l’intégration avec e-MECeF, le dispositif de la DGI. Nous l’annoncerons ici quand elle sera ouverte à tous les utilisateurs.' },
+  { q: 'Puis-je utiliser Oryxa sur mon téléphone ?', a: 'Oui. Oryxa fonctionne dans le navigateur et peut s’installer sur l’écran d’accueil comme une application.' },
+  { q: 'Puis-je travailler à plusieurs ?', a: 'Oui, avec le plan Business : jusqu’à 5 utilisateurs, chacun avec son rôle.' },
 ];
 
 function FaqItem({ item, open, onToggle }: { item: (typeof FAQ)[number]; open: boolean; onToggle: () => void }) {
@@ -98,7 +108,8 @@ export default function Landing() {
           <OryxaLogo size={38} nameClassName="font-extrabold text-xl text-[#0a0a0c]" />
         </Link>
         <nav className="lp-nav">
-          <a href="#gains" className="lp-link">Fonctionnalités</a>
+          <a href="#fonctions" className="lp-link">Fonctionnalités</a>
+          <a href="#formules" className="lp-link">Formules</a>
           <a href="#faq" className="lp-link">Questions</a>
           <Link to="/login" className="lp-link">Se connecter</Link>
           <Link to="/register" className="btn-primary lp-btn-sm">Créer mon compte</Link>
@@ -109,22 +120,18 @@ export default function Landing() {
         <section className="lp-hero">
           <div className="lp-hero-grid">
             <div className="fx-stagger">
-              <p className="lp-kicker"><span className="lp-kicker-dot" /> Facturation et gestion pour freelances, commerçants et PME</p>
+              <p className="lp-kicker"><span className="lp-kicker-dot" /> Facturation en ligne pour entrepreneurs et petites entreprises</p>
               <h1>
-                Facturez.
-                <br />
-                Soyez payé.
-                <br />
-                <span className="lp-underline">Sans courir.</span>
+                Créez vos factures et faites-vous payer par <span className="lp-underline">Mobile Money.</span>
               </h1>
               <p className="lp-lead">
-                Vos devis, vos factures, vos clients et vos paiements au même endroit. Vous créez, vous envoyez, votre client paie en ligne, et vous suivez tout depuis un seul tableau de bord.
+                Avec Oryxa, vous éditez vos devis et vos factures, vous les envoyez par e-mail ou WhatsApp, et vous suivez les paiements de vos clients depuis un seul outil. Le plan gratuit suffit pour commencer.
               </p>
               <div className="lp-actions">
-                <Link to="/register" className="btn-primary lp-btn">Créer mon compte gratuit <ArrowRight size={18} /></Link>
-                <a href="#etapes" className="lp-link-quiet">Voir comment ça marche</a>
+                <Link to="/register" className="btn-primary lp-btn">Commencer gratuitement <ArrowRight size={18} /></Link>
+                <a href="#fonctions" className="lp-link-quiet">Découvrir les fonctionnalités</a>
               </div>
-              <p className="lp-reassure">Gratuit pour démarrer · sans carte bancaire</p>
+              <p className="lp-reassure">Sans carte bancaire · Prêt en quelques minutes</p>
             </div>
             <HeroMockup />
           </div>
@@ -137,7 +144,7 @@ export default function Landing() {
         </section>
 
         <section id="etapes" className="lp-section">
-          <Reveal><p className="lp-eyebrow">Le parcours</p><h2 className="lp-h2">Trois gestes, du devis à l’argent sur votre solde.</h2></Reveal>
+          <Reveal><p className="lp-eyebrow">Pour démarrer</p><h2 className="lp-h2">Votre première facture en quelques minutes</h2></Reveal>
           <div className="lp-steps">
             {ETAPES.map((e, i) => (
               <Reveal key={e.n} delay={i * 110} className={`lp-step tone-${e.tone}`}>
@@ -149,10 +156,10 @@ export default function Landing() {
           </div>
         </section>
 
-        <section id="gains" className="lp-section lp-section-tint">
-          <Reveal><p className="lp-eyebrow">Ce que vous gagnez</p><h2 className="lp-h2">Tout ce qu’il faut pour gérer votre activité, sans jongler entre dix outils.</h2></Reveal>
+        <section id="fonctions" className="lp-section lp-section-tint">
+          <Reveal><p className="lp-eyebrow">Fonctionnalités</p><h2 className="lp-h2">Tout ce qu’il faut pour gérer vos ventes au même endroit</h2></Reveal>
           <div className="lp-gains">
-            {GAINS.map((g, i) => (
+            {FONCTIONS.map((g, i) => (
               <Reveal key={g.titre} delay={(i % 3) * 100} className={`lp-gain tone-${g.tone}`}>
                 <span className="lp-gain-ico"><g.icon size={20} /></span>
                 <h3>{g.titre}</h3>
@@ -165,8 +172,8 @@ export default function Landing() {
         <section className="lp-section">
           <Reveal>
             <p className="lp-eyebrow">Vos documents</p>
-            <h2 className="lp-h2">Des factures qui ont de la tenue, pas un tableau Excel imprimé.</h2>
-            <p className="lp-sub">Neuf modèles dessinés un par un : sobre, éditorial, institutionnel… Choisissez celui qui vous ressemble, vos clients le verront.</p>
+            <h2 className="lp-h2">Un modèle de PDF qui correspond à l’image de votre entreprise</h2>
+            <p className="lp-sub">Treize modèles pour vos devis, factures et reçus. Vous choisissez le vôtre avant l’envoi et vous pouvez en changer à tout moment. Le plan gratuit inclut le modèle Classique, les autres sont disponibles avec les plans Pro et Business.</p>
           </Reveal>
           <div className="lp-models">
             {MODELES.map((m, i) => (
@@ -179,7 +186,7 @@ export default function Landing() {
         </section>
 
         <section className="lp-section lp-section-sand">
-          <Reveal><p className="lp-eyebrow">Pour qui</p><h2 className="lp-h2">Pensé pour ceux qui vendent leur travail.</h2></Reveal>
+          <Reveal><p className="lp-eyebrow">Pour qui</p><h2 className="lp-h2">Pour toute activité qui facture régulièrement</h2></Reveal>
           <ul className="lp-metiers">
             {METIERS.map((m, i) => (
               <Reveal as="li" key={m} delay={i * 80}>{m}</Reveal>
@@ -187,10 +194,23 @@ export default function Landing() {
           </ul>
         </section>
 
-        <section className="lp-section">
-          <Reveal><p className="lp-eyebrow">Confiance</p><h2 className="lp-h2">Vous pouvez compter dessus.</h2></Reveal>
+        <section id="formules" className="lp-section">
+          <Reveal><p className="lp-eyebrow">Formules</p><h2 className="lp-h2">Commencez gratuitement, passez à une formule supérieure quand vous en avez besoin</h2></Reveal>
+          <div className="lp-gains">
+            {FORMULES.map((f, i) => (
+              <Reveal key={f.nom} delay={i * 100} className={`lp-gain tone-${f.tone}`}>
+                <h3>{f.nom}</h3>
+                <p>{f.texte}</p>
+              </Reveal>
+            ))}
+          </div>
+          <Reveal delay={150}><p className="lp-sub" style={{ marginTop: 24 }}>Les tarifs en FCFA s’affichent dans votre espace après l’inscription. <Link to="/register" className="lp-link-quiet">Créer mon compte gratuit</Link></p></Reveal>
+        </section>
+
+        <section className="lp-section lp-section-tint">
+          <Reveal><p className="lp-eyebrow">Conçu pour le terrain</p><h2 className="lp-h2">Pensé pour la façon dont vos clients paient et communiquent</h2></Reveal>
           <div className="lp-piliers">
-            {CONFIANCE.map(([titre, texte, Icon], i) => (
+            {TERRAIN.map(([titre, texte, Icon], i) => (
               <Reveal key={titre} delay={i * 120} className="lp-pilier">
                 <Icon size={22} className="lp-pilier-ico" />
                 <h3>{titre}</h3>
@@ -214,9 +234,9 @@ export default function Landing() {
         <section className="lp-final">
           <Reveal>
             <div className="lp-final-card">
-              <h2>Votre prochaine facture, faites-la avec Oryxa.</h2>
-              <p>Créez votre compte gratuit, ajoutez un client, envoyez la facture. Cinq minutes suffisent.</p>
-              <Link to="/register" className="lp-btn-light">Créer mon compte gratuit <ArrowRight size={18} /></Link>
+              <h2>Prêt à créer votre première facture ?</h2>
+              <p>Créez votre compte gratuit, ajoutez un client et envoyez votre facture. Aucune carte bancaire n’est demandée.</p>
+              <Link to="/register" className="lp-btn-light">Commencer gratuitement <ArrowRight size={18} /></Link>
             </div>
           </Reveal>
         </section>

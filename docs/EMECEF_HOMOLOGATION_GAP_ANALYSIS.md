@@ -62,3 +62,43 @@ Comparer le PDF Oryxa au rendu de https://developper.impots.bj/sygmef-test/verif
 | Moyen de paiement | Liste fournie par la DGI |
 
 Ce qui n'est pas encore guidé : la taxe de séjour (non prise en charge, voir section 2) et la remise globale (bloquée avec un message clair).
+
+## 7. Fonctionnalités ajoutées hors normalisation (lot 1)
+
+Ces ajouts ne touchent ni au calcul fiscal, ni à l'appel DGI, ni au PDF normalisé. Ils sont décrits ici parce que le code sera soumis à la DGI tel quel : relancer les tests e-MECeF sur la version finale avant de déclarer.
+
+| Ajout | Fichiers principaux |
+|-------|----------------------|
+| Import de clients (CSV ou collage depuis Excel) avec vérification préalable, rapport par ligne, détection des doublons, respect de la limite du plan | `backend/utils/clientImport.js`, `POST /api/clients/import`, `frontend/src/components/ClientImportModal.tsx` |
+| Rôle « Comptable » en lecture seule dans l'équipe (consultation et export, aucune modification, pas d'accès à l'équipe, aux retraits, à l'abonnement ni à la configuration e-MECeF) | `backend/utils/rolePolicy.js`, `backend/middleware/auth.js` |
+| Export comptable enrichi : colonnes IFU client, type, code MECeF/DGI, TVA et taxes, onglets Dépenses et Synthèse | `exportComptable` dans `invoiceController.js` |
+
+Limites connues : l'import accepte le CSV et le collage depuis Excel, pas encore les fichiers .xlsx ; l'export Excel n'a pas pu être exécuté dans l'environnement de développement (bibliothèque absente) et doit être vérifié une fois déployé.
+
+## 8. Fonctionnalités ajoutées hors normalisation (lot 2)
+
+| Ajout | Détail |
+|-------|--------|
+| Justificatif photo sur les dépenses | Photo du reçu prise ou choisie depuis le formulaire, compressée dans le navigateur (JPEG, 1280 px, environ 750 Ko maximum), stockée avec la dépense, consultable depuis la liste (icône trombone). L'image n'est jamais renvoyée dans les listes, seulement à la demande. Colonne « Justificatif » dans l'export |
+| Acceptation tracée des devis | Le client saisit son nom pour accepter. Nom, date et adresse de connexion sont enregistrés et affichés dans le détail du devis. Sans nom, l'acceptation est refusée. C'est une signature électronique simple, pas une signature qualifiée |
+
+Tests mis à jour : `publicQuote.test.js` (nom de signataire obligatoire).
+Non traité dans ce lot : lecture automatique des justificatifs, justificatifs PDF.
+
+## 9. Fonctionnalités ajoutées hors normalisation (lot 3)
+
+| Ajout | Détail |
+|-------|--------|
+| Choix du modèle de PDF en fenêtre | Dans les formulaires de facture et de devis, un bouton « Choisissez votre modèle » affiche le modèle courant et ouvre une galerie en fenêtre. Les reçus reprennent le style de la facture |
+| Quatre nouveaux modèles | Savane et Safran (mise en page Classique), Océan (mise en page Moderne), Terracotta (mise en page Atelier) : mêmes compositions éprouvées, autres teintes. Les modèles Moderne et Atelier sont maintenant paramétrés par couleur |
+| Justificatifs de dépenses en PDF | En plus des images : PDF de 1 Mo maximum, affiché dans la liste des dépenses |
+| Nouvelle page d'accueil | Texte réécrit en phrases concrètes, sections Fonctionnalités, Formules, Questions ; aucune preuve sociale ni partenaire n'est affichée |
+
+À vérifier une fois déployé : le rendu réel des quatre nouveaux PDF (la bibliothèque PDF n'était pas disponible dans l'environnement de développement), le rendu de la page d'accueil sur téléphone, et l'ajout des tarifs en FCFA sur la page d'accueil si vous souhaitez les afficher.
+
+## 10. Fonctionnalité ajoutée hors normalisation (lot 4) : rapprochement d'un relevé
+
+Depuis la page Paiements, « Rapprocher un relevé » permet de coller ou charger un relevé Mobile Money ou bancaire (CSV ou copie depuis Excel). Oryxa ne lit que les encaissements, cherche les factures en FCFA qui ont un reste à payer et propose une correspondance : numéro de facture dans le libellé, montant égal au reste dû, nom du client. L'utilisateur confirme chaque ligne ; une ligne ne peut pas dépasser le reste dû, et une même ligne de relevé ne peut pas être enregistrée deux fois. Les paiements créés sont des paiements manuels avec reçu numéroté ; aucun e-mail n'est envoyé automatiquement.
+
+Fichiers : `backend/utils/reconciliation.js`, `POST /api/payments/reconcile/analyse` et `/confirm`, `frontend/src/utils/releve.ts`, `frontend/src/components/ReleveModal.tsx`.
+Limites : pas de lecture directe du PDF d'un relevé ni de connexion bancaire automatique ; seules les factures en FCFA sont proposées.

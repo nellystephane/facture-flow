@@ -43,7 +43,7 @@ const invoiceBase = {
   devise: z.string().trim().max(10).optional(),
   tauxChange: z.coerce.number().positive('Le taux de change doit être positif.').optional(),
   fraisSupportesPar: z.enum(['utilisateur', 'client']).optional(),
-  template: z.enum(['classique', 'moderne', 'minimal', 'atelier', 'horizon', 'prestige', 'corporate', 'signature', 'noir']).optional(),
+  template: z.enum(['classique', 'moderne', 'minimal', 'atelier', 'horizon', 'prestige', 'corporate', 'signature', 'noir', 'savane', 'ocean', 'terracotta', 'safran']).optional(),
 };
 
 const createInvoiceSchema = z.object(invoiceBase).strip();

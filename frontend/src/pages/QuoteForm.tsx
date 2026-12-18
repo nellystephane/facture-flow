@@ -11,7 +11,7 @@ import DatePicker from '../components/ui/DatePicker';
 import PdfPreviewModal from '../components/PdfPreviewModal';
 import { useToast } from '../contexts/ToastContext';
 import DeviseField from '../components/DeviseField';
-import TemplatePicker from '../components/TemplatePicker';
+import TemplateChooser from '../components/TemplateChooser';
 import { formatFCFA as formatBase, deviseInfo, todayISO, addDays, totalHT, totalTTC, apiError } from '../utils/format';
 import { usePermissions } from '../contexts/PermissionsContext';
 
@@ -194,9 +194,9 @@ export default function QuoteForm() {
 
           {/* Modèle de PDF */}
           <div className="glass-card p-6">
-            <h3 className="font-bold text-[#0a0a0c] dark:text-white mb-1">Modèle de PDF</h3>
-            <p className="text-xs text-gray-400 dark:text-gray-500 mb-4">Le même système de templates que les factures, avec prévisualisation avant envoi.</p>
-            <TemplatePicker value={form.template} onChange={(id) => update('template', id)} allowed={permissions?.modelesFactureDisponibles} lockedLabel="Plan Pro ou Business" />
+            <h3 className="font-bold text-[#0a0a0c] dark:text-white mb-1">Format de votre devis</h3>
+            <p className="text-xs text-gray-400 dark:text-gray-500 mb-4">Choisissez l'apparence du devis avant de l'envoyer. Les factures et les reçus reprennent le même style.</p>
+            <TemplateChooser value={form.template} onChange={(id) => update('template', id)} allowed={permissions?.modelesFactureDisponibles} lockedLabel="Plan Pro ou Business" documentLabel="devis" />
           </div>
 
           <div className="glass-card p-6">

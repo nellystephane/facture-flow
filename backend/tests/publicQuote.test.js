@@ -53,9 +53,11 @@ describe('Page publique de devis', () => {
 
     const res = await request(app)
       .post(`/api/public/quotes/${devis.publicToken}/repondre`)
-      .send({ action: 'accepter' });
+      .send({ action: 'accepter', signataire: 'Awa Koffi' });
     expect(res.status).toBe(200);
     expect(res.body.quote.statut).toBe('accepte');
+    expect(res.body.quote.acceptation.signataire).toBe('Awa Koffi');
+    expect(res.body.quote.acceptation.date).toBeTruthy();
     expect(res.body.quote.invoiceGeneree).toBeTruthy();
 
     const facture = await request(app)
@@ -89,8 +91,18 @@ describe('Page publique de devis', () => {
     const client = await creerClient(app, token);
     const devis = await creerDevis(token, client._id);
 
-    await request(app).post(`/api/public/quotes/${devis.publicToken}/repondre`).send({ action: 'accepter' });
-    const deuxieme = await request(app).post(`/api/public/quotes/${devis.publicToken}/repondre`).send({ action: 'accepter' });
+    await request(app).post(`/api/public/quotes/${devis.publicToken}/repondre`).send({ action: 'accepter', signataire: 'Awa Koffi' });
+    const deuxieme = await request(app).post(`/api/public/quotes/${devis.publicToken}/repondre`).send({ action: 'accepter', signataire: 'Awa Koffi' });
     expect(deuxieme.status).toBe(409);
+  });
+
+  it('refuse l’acceptation sans nom de signataire', async () => {
+    const { token } = await creerUtilisateurConnecte(app);
+    const client = await creerClient(app, token);
+    const devis = await creerDevis(token, client._id);
+    const res = await request(app)
+      .post(`/api/public/quotes/${devis.publicToken}/repondre`)
+      .send({ action: 'accepter' });
+    expect(res.status).toBe(400);
   });
 });

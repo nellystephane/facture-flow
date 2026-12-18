@@ -16,4 +16,10 @@ const clientBase = {
 const createClientSchema = z.object(clientBase).strip();
 const updateClientSchema = z.object(clientBase).partial().strip();
 
-module.exports = { createClientSchema, updateClientSchema };
+// Import en masse : les lignes sont contrôlées une à une côté serveur (rapport détaillé), pas rejetées en bloc.
+const importClientsSchema = z.object({
+  rows: z.array(z.record(z.any())).min(1, 'Le fichier ne contient aucune ligne.').max(500, 'Maximum 500 lignes par import.'),
+  dryRun: z.boolean().optional(),
+}).strip();
+
+module.exports = { createClientSchema, updateClientSchema, importClientsSchema };

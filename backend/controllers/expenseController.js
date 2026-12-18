@@ -49,15 +49,32 @@ exports.getExpensesSummary = asyncHandler(async (req, res) => {
   });
 });
 
+// Transforme le justificatif reçu (data URL + nom) en champs stockés ; `null` le retire.
+function justificatifFields(justificatif) {
+  if (!justificatif) return { justificatifData: '', justificatifMime: '', justificatifNom: '' };
+  const mime = /^data:((?:image\/(?:jpeg|png|webp))|application\/pdf);base64,/.exec(justificatif.data)?.[1] || '';
+  return { justificatifData: justificatif.data, justificatifMime: mime, justificatifNom: justificatif.nom || '' };
+}
+
 exports.createExpense = asyncHandler(async (req, res) => {
-  const expense = await Expense.create({ ...req.body, owner: req.userId, createdBy: req.actorId || null });
-  res.status(201).json(expense);
+  const { justificatif, ...rest } = req.body;
+  const expense = await Expense.create({ ...rest, ...(justificatif ? justificatifFields(justificatif) : {}), owner: req.userId, createdBy: req.actorId || null });
+  const obj = expense.toObject();
+  delete obj.justificatifData;
+  res.status(201).json(obj);
+});
+
+exports.getExpenseJustificatif = asyncHandler(async (req, res) => {
+  const expense = await Expense.findOne({ _id: req.params.id, owner: req.userId }).select('+justificatifData justificatifMime justificatifNom');
+  if (!expense || !expense.justificatifData) return res.status(404).json({ message: 'Aucun justificatif pour cette dépense.' });
+  res.json({ data: expense.justificatifData, mime: expense.justificatifMime, nom: expense.justificatifNom });
 });
 
 exports.updateExpense = asyncHandler(async (req, res) => {
   const allowed = ['libelle', 'montant', 'categorie', 'date', 'fournisseur', 'methode', 'note'];
   const updates = {};
   allowed.forEach((f) => { if (req.body[f] !== undefined) updates[f] = req.body[f]; });
+  if (req.body.justificatif !== undefined) Object.assign(updates, justificatifFields(req.body.justificatif));
   const expense = await Expense.findOneAndUpdate({ _id: req.params.id, owner: req.userId }, updates, { returnDocument: 'after', runValidators: true });
   if (!expense) return res.status(404).json({ message: 'Dépense introuvable' });
   res.json(expense);

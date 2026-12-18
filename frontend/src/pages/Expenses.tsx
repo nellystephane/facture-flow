@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Receipt, Plus, Search, Pencil, Trash2, CalendarDays, Tag, Wallet } from 'lucide-react';
+import { Receipt, Plus, Search, Pencil, Trash2, CalendarDays, Tag, Wallet, Paperclip, Camera, FileText } from 'lucide-react';
 import {
-  getExpenses, getExpensesSummary, createExpense, updateExpense, deleteExpense,
+  getExpenses, getExpensesSummary, createExpense, updateExpense, deleteExpense, getExpenseJustificatif,
   EXPENSE_CATEGORIE_LABEL,
   type Expense, type ExpenseCategorie, type ExpenseMethode, type ExpensesSummary,
 } from '../api/expenses';
@@ -13,6 +13,7 @@ import Modal from '../components/ui/Modal';
 import Pagination from '../components/ui/Pagination';
 import ChartButton from '../components/charts/ChartButton';
 import { useToast } from '../contexts/ToastContext';
+import { compressImage } from '../utils/imageCompress';
 import { apiError, formatFCFA, formatDate, formatCompact, todayISO, METHODE_LABEL } from '../utils/format';
 
 interface FormState {
@@ -46,6 +47,9 @@ export default function Expenses() {
   const [form, setForm] = useState<FormState>(emptyForm());
   const [saving, setSaving] = useState(false);
   const [toDelete, setToDelete] = useState<Expense | null>(null);
+  // undefined = inchangé, null = à retirer, objet = nouvelle image
+  const [justificatif, setJustificatif] = useState<{ data: string; nom: string } | null | undefined>(undefined);
+  const [viewing, setViewing] = useState<{ nom: string; data: string; mime: string } | null>(null);
   const [deleting, setDeleting] = useState(false);
   const { toast } = useToast();
 
@@ -70,14 +74,32 @@ export default function Expenses() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [search]);
 
-  const openCreate = () => { setEditing(null); setForm(emptyForm()); setFormOpen(true); };
+  const openCreate = () => { setEditing(null); setForm(emptyForm()); setJustificatif(undefined); setFormOpen(true); };
   const openEdit = (e: Expense) => {
     setEditing(e);
     setForm({
       libelle: e.libelle, montant: String(e.montant), categorie: e.categorie, date: e.date.slice(0, 10),
       fournisseur: e.fournisseur || '', methode: e.methode, note: e.note || '',
     });
+    setJustificatif(undefined);
     setFormOpen(true);
+  };
+
+  const onPickPhoto = async (file?: File) => {
+    if (!file) return;
+    try {
+      if (file.type === 'application/pdf') {
+        if (file.size > 1_000_000) throw new Error('PDF trop lourd (1 Mo maximum).');
+        const data = await new Promise<string>((resolve, reject) => { const r = new FileReader(); r.onload = () => resolve(String(r.result)); r.onerror = () => reject(new Error('Fichier illisible')); r.readAsDataURL(file); });
+        setJustificatif({ data, nom: file.name.slice(0, 120) });
+      } else setJustificatif({ data: await compressImage(file), nom: file.name.slice(0, 120) });
+    }
+    catch (err) { toast(err instanceof Error ? err.message : 'Image illisible', 'error'); }
+  };
+
+  const openJustificatif = async (e: Expense) => {
+    try { const res = await getExpenseJustificatif(e._id); setViewing({ nom: res.data.nom || e.libelle, data: res.data.data, mime: res.data.mime }); }
+    catch (err) { toast(apiError(err), 'error'); }
   };
 
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) => setForm((f) => ({ ...f, [key]: value }));
@@ -88,7 +110,7 @@ export default function Expenses() {
     if (!form.libelle.trim()) { toast('Le libellé est requis', 'error'); return; }
     if (!Number.isFinite(montant) || montant <= 0) { toast('Le montant doit être supérieur à 0', 'error'); return; }
     setSaving(true);
-    const payload = { ...form, libelle: form.libelle.trim(), montant, fournisseur: form.fournisseur.trim(), note: form.note.trim() };
+    const payload = { ...form, libelle: form.libelle.trim(), montant, fournisseur: form.fournisseur.trim(), note: form.note.trim(), ...(justificatif !== undefined ? { justificatif } : {}) };
     try {
       if (editing) await updateExpense(editing._id, payload);
       else await createExpense(payload);
@@ -187,6 +209,7 @@ export default function Expenses() {
                   <td className="px-3 py-3 text-right font-bold tabular-nums whitespace-nowrap">{formatFCFA(e.montant)}</td>
                   <td className="px-3 py-3">
                     <div className="flex gap-1 justify-end">
+                      {e.justificatifMime && <button className="btn-icon" onClick={() => openJustificatif(e)} title="Voir le justificatif"><Paperclip size={15} /></button>}
                       <button className="btn-icon" onClick={() => openEdit(e)} title="Modifier"><Pencil size={15} /></button>
                       <button className="btn-icon" onClick={() => setToDelete(e)} title="Supprimer"><Trash2 size={15} /></button>
                     </div>
@@ -238,6 +261,17 @@ export default function Expenses() {
             <label className="field-label">Note</label>
             <textarea className="field" rows={2} value={form.note} onChange={(e) => set('note', e.target.value)} />
           </div>
+          <div>
+            <label className="field-label">Justificatif (photo ou PDF)</label>
+            {(justificatif || (justificatif === undefined && editing?.justificatifMime)) ? (
+              <div className="flex items-center gap-3 text-sm">
+                {justificatif ? (justificatif.data.startsWith('data:application/pdf') ? <span className="inline-flex items-center gap-1 text-gray-600 dark:text-gray-300"><FileText size={16} /> {justificatif.nom || 'Document PDF'}</span> : <img src={justificatif.data} alt="Aperçu du reçu" className="h-16 w-16 rounded-lg object-cover border border-gray-200 dark:border-white/10" />) : <span className="inline-flex items-center gap-1 text-gray-600 dark:text-gray-300"><Paperclip size={14} /> Justificatif joint</span>}
+                <button type="button" className="btn-ghost text-xs" onClick={() => setJustificatif(null)}>Retirer</button>
+              </div>
+            ) : (
+              <label className="btn-ghost text-sm cursor-pointer inline-flex"><Camera size={16} /> Photographier ou joindre un fichier<input type="file" accept="image/*,application/pdf" className="hidden" onChange={(e) => onPickPhoto(e.target.files?.[0])} /></label>
+            )}
+          </div>
           <div className="flex justify-end gap-2 pt-1">
             <button type="button" className="btn-ghost" onClick={() => setFormOpen(false)}>Annuler</button>
             <button type="submit" className="btn-primary" disabled={saving}>{saving ? 'Enregistrement…' : 'Enregistrer'}</button>
@@ -245,6 +279,11 @@ export default function Expenses() {
         </form>
       </Modal>
 
+      <Modal open={!!viewing} onClose={() => setViewing(null)} title={viewing?.nom || 'Justificatif'}>
+        {viewing && (viewing.mime === 'application/pdf'
+          ? <div className="space-y-3"><object data={viewing.data} type="application/pdf" className="w-full h-[60vh] rounded-xl"><p className="text-sm">Votre navigateur n’affiche pas les PDF ici.</p></object><a href={viewing.data} download={viewing.nom.endsWith('.pdf') ? viewing.nom : `${viewing.nom}.pdf`} className="btn-ghost text-sm inline-flex">Télécharger le PDF</a></div>
+          : <img src={viewing.data} alt="Justificatif" className="w-full rounded-xl" />)}
+      </Modal>
       <ConfirmDialog
         open={!!toDelete}
         title="Supprimer la dépense"
