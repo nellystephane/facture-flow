@@ -102,3 +102,6 @@ Depuis la page Paiements, « Rapprocher un relevé » permet de coller ou charge
 
 Fichiers : `backend/utils/reconciliation.js`, `POST /api/payments/reconcile/analyse` et `/confirm`, `frontend/src/utils/releve.ts`, `frontend/src/components/ReleveModal.tsx`.
 Limites : pas de lecture directe du PDF d'un relevé ni de connexion bancaire automatique ; seules les factures en FCFA sont proposées.
+
+### Correction de la page d'accueil (version 7)
+La première réécriture ne changeait que les textes. La page a été reconstruite : nouveau fichier de styles (`frontend/src/landing.css`, préfixe `ox-`), police Figtree, titres en graisse 800 avec interlignage normal, en-tête fixe, section d'ouverture avec quatre actions, bandeau des moyens de paiement, trois raisons de choisir Oryxa, onglets Facturation / Paiements / Dépenses / Clients / Pilotage avec maquettes du produit, offres, étapes, modèles de PDF, section comptable, questions fréquentes, bandeau final et pied de page. Le rendu n'a pas pu être contrôlé visuellement dans l'environnement de développement : à valider sur ordinateur et téléphone après déploiement.
