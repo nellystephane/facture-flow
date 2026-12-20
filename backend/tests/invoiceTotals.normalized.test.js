@@ -6,7 +6,7 @@ describe('totaux dynamiques des factures normalisées', () => {
   test.each([
     [{ quantite: 2, prixUnitaire: 1000, taxRate: 0, taxSpecific: 0 }, 2000],
     [{ quantite: 3, prixUnitaire: 1000, taxRate: 18, taxSpecific: 0 }, 3540],
-    [{ quantite: 4, prixUnitaire: 1250, taxRate: 10, taxSpecific: 25 }, 5525],
+    [{ quantite: 4, prixUnitaire: 1250, taxRate: 10, taxSpecific: 25 }, 5528],
   ])('calcule à partir des données de chaque ligne', (item, expected) => {
     const totals = computeInvoiceTotals({
       modeFacturation: 'normalisee',

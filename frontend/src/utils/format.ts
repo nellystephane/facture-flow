@@ -98,7 +98,9 @@ export function totalTTC(
     const items = Array.isArray(input.items) ? input.items : [];
     const specific = items.reduce((sum, item) => sum + (Number(item.taxSpecific) || 0), 0);
     if (input.modeFacturation === 'normalisee') {
-      return items.reduce((sum, item) => sum + Math.round(Math.round(Number(item.prixUnitaire || 0) * (1 + Number(item.taxRate || 0) / 100)) * Number(item.quantite || 0)), 0) + specific - Number(input.remise || 0);
+      // La DGI applique la TVA du groupe à la taxe spécifique.
+      const specificGross = items.reduce((sum, item) => sum + Math.round((Number(item.taxSpecific) || 0) * (1 + Number(item.taxRate || 0) / 100)), 0);
+      return items.reduce((sum, item) => sum + Math.round(Math.round(Number(item.prixUnitaire || 0) * (1 + Number(item.taxRate || 0) / 100)) * Number(item.quantite || 0)), 0) + specificGross - Number(input.remise || 0);
     }
     return totalHT(items, Number(input.remise || 0)) * (1 + (Number(input.tva) || 0) / 100) + specific;
   }

@@ -105,3 +105,9 @@ Limites : pas de lecture directe du PDF d'un relevé ni de connexion bancaire au
 
 ### Correction de la page d'accueil (version 7)
 La première réécriture ne changeait que les textes. La page a été reconstruite : nouveau fichier de styles (`frontend/src/landing.css`, préfixe `ox-`), police Figtree, titres en graisse 800 avec interlignage normal, en-tête fixe, section d'ouverture avec quatre actions, bandeau des moyens de paiement, trois raisons de choisir Oryxa, onglets Facturation / Paiements / Dépenses / Clients / Pilotage avec maquettes du produit, offres, étapes, modèles de PDF, section comptable, questions fréquentes, bandeau final et pied de page. Le rendu n'a pas pu être contrôlé visuellement dans l'environnement de développement : à valider sur ordinateur et téléphone après déploiement.
+
+### Test 07 : écart avec la DGI sur la taxe spécifique (version 8)
+Le message d'écart de total affiche désormais le détail renvoyé par la DGI (impôt spécifique, totaux par groupe, HT et TVA des groupes B et D, AIB). Il sert à établir si la DGI additionne la taxe spécifique au total ou la considère comprise dans le prix TTC de la ligne. Le calcul d'Oryxa ne sera modifié qu'après cette observation.
+
+### Test 07 résolu (version 9)
+Constat sur la plateforme de test DGI : pour 3 x 1 000 FCFA HT en groupe B avec 100 FCFA de taxe spécifique, la DGI renvoie 3 658 FCFA. La TVA du groupe (18 %) s'applique donc aussi à la taxe spécifique : 3 540 + 100 x 1,18 = 3 658. Le calcul d'Oryxa (serveur et écran) applique désormais cette règle. L'arrondi est fait par ligne ; les tests 10, 13 et 15 diront si la DGI arrondit autrement. La facture bloquée du test 07 n'a jamais été confirmée : elle doit être réinitialisée, puis recréée.

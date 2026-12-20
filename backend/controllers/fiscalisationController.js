@@ -75,6 +75,7 @@ function buildPayload({ invoice, client, config, taxGroup, paymentType, priceBas
   if (!Number.isFinite(taxRate) || taxRate < 0 || taxRate > 100) throw new Error('Le taux de ce groupe fiscal n’a pas pu être vérifié auprès de la DGI. Réessayez après avoir vérifié la connexion.');
   if (!config.ifu || !/^\d{13}$/.test(config.ifu)) throw new Error('L’IFU du vendeur doit comporter 13 chiffres.');
   if (!config.operatorName?.trim()) throw new Error('Renseignez le nom de l’opérateur dans le profil e-MECeF.');
+  const specificGrossList = [];
   const items = invoice.items.map((item, index) => {
     const quantity = Number(item.quantite);
     const unitPrice = Number(item.prixUnitaire);
@@ -95,6 +96,8 @@ function buildPayload({ invoice, client, config, taxGroup, paymentType, priceBas
     const taxSpecific = Number(item.taxSpecific || 0);
     if (!Number.isSafeInteger(taxSpecific) || taxSpecific < 0) throw new Error(`La taxe spécifique de l’article ${index + 1} doit être un montant entier positif ou nul.`);
     if (taxSpecific > 0) itemPayload.taxSpecific = taxSpecific;
+    // La DGI applique la TVA du groupe à la taxe spécifique (constat du test 07 : 3 540 + 100 x 1,18 = 3 658).
+    specificGrossList.push(Math.round(taxSpecific * (1 + selectedRate / 100)));
     if (item.originalPrice != null && Number(item.originalPrice) > 0) {
       if (!Number.isSafeInteger(Number(item.originalPrice))) throw new Error(`Le prix d’origine de l’article ${index + 1} doit être entier.`);
       if (!item.priceModification || !String(item.priceModification).trim()) throw new Error(`La justification de modification du prix de l’article ${index + 1} est obligatoire.`);
@@ -106,7 +109,7 @@ function buildPayload({ invoice, client, config, taxGroup, paymentType, priceBas
     return itemPayload;
   });
   const itemsTotal = items.reduce((sum, item) => sum + Math.round(Number(item.price) * Number(item.quantity)), 0);
-  const specificTaxTotal = items.reduce((sum, item) => sum + Number(item.taxSpecific || 0), 0);
+  const specificTaxTotal = specificGrossList.reduce((sum, v) => sum + v, 0);
   const expectedTotal = amount(Math.round(itemsTotal + specificTaxTotal), 'Le total fiscal calculé');
   const existingTotal = Number(invoice.totalTTC);
   if (!Number.isFinite(existingTotal) || existingTotal < 0) throw new Error('Le total TTC Oryxa est indisponible ou invalide ; la facture n’a pas été envoyée.');
@@ -321,7 +324,7 @@ exports.prepareInvoice = asyncHandler(async (req, res) => {
   if (totalMatches && dgiTotal !== built.expectedTotal) built.expectedTotal = dgiTotal;
   if (!totalMatches) {
     const mismatchMessage = totalIsValid
-      ? `Écart de total : Oryxa attend ${built.expectedTotal} FCFA, la DGI a calculé ${dgiTotal} FCFA. La demande ne sera pas confirmée.`
+      ? `Écart de total : Oryxa attend ${built.expectedTotal} FCFA, la DGI a calculé ${dgiTotal} FCFA (détail DGI : impôt spécifique ${Number(result.data?.ts || 0)}, totaux par groupe A/B/C/D/E/F ${['taa', 'tab', 'tac', 'tad', 'tae', 'taf'].map((k) => Number(result.data?.[k] || 0)).join('/')}, HT B ${Number(result.data?.hab || 0)}, TVA B ${Number(result.data?.vab || 0)}, HT D ${Number(result.data?.had || 0)}, TVA D ${Number(result.data?.vad || 0)}, AIB ${Number(result.data?.aib || 0)}). La demande ne sera pas confirmée.`
       : `La DGI n’a pas renvoyé un total exploitable. La demande ne sera pas confirmée.`;
     try {
       const cancelResult = await emecef.request({

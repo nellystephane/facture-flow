@@ -22,12 +22,12 @@ describe('invoiceTotals (source unique des montants)', () => {
     expect(t.montantTva).toBe(540);
   });
 
-  test('la taxe spécifique est ajoutée séparément de la TVA', () => {
+  test('la TVA du groupe s’applique aussi à la taxe spécifique (constat DGI, test 07)', () => {
     const t = computeInvoiceTotals({
       modeFacturation: 'normalisee', remise: 0, tva: 0,
       items: [{ quantite: 3, prixUnitaire: 1000, taxGroup: 'B', taxRate: 18, taxSpecific: 120 }],
     });
-    expect(t.totalTTC).toBe(3660);
+    expect(t.totalTTC).toBe(3682);
     expect(t.taxSpecific).toBe(120);
   });
 

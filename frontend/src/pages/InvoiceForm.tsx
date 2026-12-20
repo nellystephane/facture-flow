@@ -284,8 +284,8 @@ export default function InvoiceForm() {
   // Tous les montants du document s'affichent dans sa devise ; le catalogue reste en FCFA.
   const formatFCFA = (n: number | null | undefined) => formatBase(n, form.devise);
   const ht = totalHT(form.items, form.remise);
-  const fiscalVat = form.modeFacturation === 'normalisee' ? form.items.reduce((sum, item) => sum + Math.round(Math.round(Number(item.prixUnitaire || 0) * (1 + Number(item.taxRate || 0) / 100)) * Number(item.quantite || 0)) - Number(item.prixUnitaire || 0) * Number(item.quantite || 0), 0) : ht * form.tva / 100;
-  const ttc = form.modeFacturation === 'normalisee' ? form.items.reduce((sum, item) => sum + Math.round(Math.round(Number(item.prixUnitaire || 0) * (1 + Number(item.taxRate || 0) / 100)) * Number(item.quantite || 0)), 0) + form.items.reduce((sum, item) => sum + Number(item.taxSpecific || 0), 0) : totalTTC(form.items, form.remise, form.tva);
+  const fiscalVat = form.modeFacturation === 'normalisee' ? form.items.reduce((sum, item) => sum + Math.round(Math.round(Number(item.prixUnitaire || 0) * (1 + Number(item.taxRate || 0) / 100)) * Number(item.quantite || 0)) - Number(item.prixUnitaire || 0) * Number(item.quantite || 0) + Math.round(Number(item.taxSpecific || 0) * (1 + Number(item.taxRate || 0) / 100)) - Number(item.taxSpecific || 0), 0) : ht * form.tva / 100;
+  const ttc = form.modeFacturation === 'normalisee' ? form.items.reduce((sum, item) => sum + Math.round(Math.round(Number(item.prixUnitaire || 0) * (1 + Number(item.taxRate || 0) / 100)) * Number(item.quantite || 0)), 0) + form.items.reduce((sum, item) => sum + Math.round(Number(item.taxSpecific || 0) * (1 + Number(item.taxRate || 0) / 100)), 0) : totalTTC(form.items, form.remise, form.tva);
 
   return (
     <div>

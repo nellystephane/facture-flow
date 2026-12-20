@@ -10,7 +10,7 @@ function scenario({ type = 'FV', items, aib = '', withClient = false, original =
   };
   if (items.every((item) => ['A', 'C', 'E', 'F'].includes(item.group))) invoice.tva = 0;
   if (items.every((item) => ['A', 'C', 'E', 'F'].includes(item.group))) invoice.totalTTC = items.reduce((sum, item) => sum + Math.round(item.price * item.quantity) + (item.taxSpecific || 0), 0);
-  if (items.every((item) => ['B', 'D'].includes(item.group))) invoice.totalTTC = items.reduce((sum, item) => sum + Math.round(item.price * 1.18) * item.quantity + (item.taxSpecific || 0), 0);
+  if (items.every((item) => ['B', 'D'].includes(item.group))) invoice.totalTTC = items.reduce((sum, item) => sum + Math.round(item.price * 1.18) * item.quantity + Math.round((item.taxSpecific || 0) * 1.18), 0);
   const input = {
     invoice, client: withClient ? client : null,
     config: { ifu: '0202689292011', operatorName: 'Opérateur test' },
@@ -45,8 +45,8 @@ test('Annexe test 6 — FA avec référence originale', () => {
   expect(r.payload.type).toBe('FA'); expect(r.payload.reference).toBe(reference);
 });
 test('Annexe test 7 — FV taxable avec taxe spécifique', () => {
-  const r = scenario({ items: [{ group: 'B', quantity: 3, price: 1000, taxSpecific: 150 }], withClient: true, total: 3690 });
-  expect(r.payload.items[0].taxSpecific).toBe(150); expect(r.expectedTotal).toBe(3690);
+  const r = scenario({ items: [{ group: 'B', quantity: 3, price: 1000, taxSpecific: 150 }], withClient: true, total: 3717 });
+  expect(r.payload.items[0].taxSpecific).toBe(150); expect(r.expectedTotal).toBe(3717);
 });
 test('Annexe test 8 — FV mixte avec AIB 5 %', () => {
   const r = scenario({ items: [{ group: 'A', quantity: 2, price: 1000 }, { group: 'B', quantity: 3, price: 1000 }], aib: 'B', total: 5540 });
@@ -57,15 +57,15 @@ test('Annexe test 9 — FV mixte avec client et AIB 1 %', () => {
   expect(r.payload.aib).toBe('A'); expect(r.payload.client.ifu).toBe(client.ifu);
 });
 test('Annexe test 10 — FV mixte avec taxe spécifique et AIB 5 %', () => {
-  const r = scenario({ items: [{ group: 'A', quantity: 2, price: 1000 }, { group: 'B', quantity: 3, price: 1000, taxSpecific: 150 }], aib: 'B', total: 5690 });
-  expect(r.payload.aib).toBe('B'); expect(r.expectedTotal).toBe(5690);
+  const r = scenario({ items: [{ group: 'A', quantity: 2, price: 1000 }, { group: 'B', quantity: 3, price: 1000, taxSpecific: 150 }], aib: 'B', total: 5717 });
+  expect(r.payload.aib).toBe('B'); expect(r.expectedTotal).toBe(5717);
 });
 test.skip('Annexe test 11 — taxe de séjour : attendre la clarification du champ API auprès de la DGI');
 test('Annexe test 12 — régime d’exception D, quantité 2', () => {
   const r = scenario({ items: [{ group: 'D', quantity: 2, price: 1000 }], taxGroup: 'D', total: 2360 }); expect(r.expectedTotal).toBe(2360);
 });
 test('Annexe test 13 — régime d’exception D avec taxe spécifique', () => {
-  const r = scenario({ items: [{ group: 'D', quantity: 2, price: 1000, taxSpecific: 100 }], taxGroup: 'D', total: 2460 }); expect(r.expectedTotal).toBe(2460);
+  const r = scenario({ items: [{ group: 'D', quantity: 2, price: 1000, taxSpecific: 100 }], taxGroup: 'D', total: 2478 }); expect(r.expectedTotal).toBe(2478);
 });
 test('Annexe test 14 — régime TPS E, quantité 2', () => {
   const r = scenario({ items: [{ group: 'E', quantity: 2, price: 1000 }], taxGroup: 'E', total: 2000 }); expect(r.expectedTotal).toBe(2000);
@@ -87,4 +87,9 @@ test('Annexe test 19 — export EV, groupe TPS E', () => {
 });
 test('Annexe test 20 — avoir export EA, groupe TPS E', () => {
   const r = scenario({ type: 'EA', original: true, items: [{ group: 'E', quantity: 2, price: 1000 }], taxGroup: 'E', total: 2000 }); expect(r.payload.type).toBe('EA'); expect(r.payload.reference).toBe(reference);
+});
+
+test('Test 07 relevé sur la plateforme DGI : la TVA s’applique aussi à la taxe spécifique (3 658 FCFA)', () => {
+  const r = scenario({ items: [{ group: 'B', quantity: 3, price: 1000, taxSpecific: 100 }], withClient: true, total: 3658 });
+  expect(r.expectedTotal).toBe(3658);
 });

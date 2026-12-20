@@ -84,11 +84,11 @@ test('prépare un avoir avec référence normalisée et AIB', () => {
   expect(result.payload.aib).toBe('A');
 });
 
-test('inclut une taxe spécifique au niveau de la ligne et dans le total attendu', () => {
-  const input = base(); input.invoice.items[0].taxSpecific = 50; input.invoice.totalTTC = 1230;
+test('inclut une taxe spécifique au niveau de la ligne et dans le total attendu (TVA comprise)', () => {
+  const input = base(); input.invoice.items[0].taxSpecific = 50; input.invoice.totalTTC = 1239;
   const result = buildPayload(input);
   expect(result.payload.items[0].taxSpecific).toBe(50);
-  expect(result.expectedTotal).toBe(1230);
+  expect(result.expectedTotal).toBe(1239);
 });
 
 test('refuse un type de facture inconnu', () => {

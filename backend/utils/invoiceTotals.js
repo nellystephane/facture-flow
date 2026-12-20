@@ -49,15 +49,18 @@ function computeInvoiceTotals(invoice) {
   // En mode normalisé, la TVA est calculée ligne par ligne selon le taux
   // DGI enregistré avec le groupe fiscal de chaque article. Le mode commercial
   // conserve strictement le calcul historique à taux global.
+  // Constat sur la plateforme de test DGI (test 07) : la DGI applique aussi la TVA du groupe à la taxe
+  // spécifique (3 x 1 000 HT en groupe B + 100 de taxe spécifique = 3 540 + 118 = 3 658 FCFA).
+  const specificGross = (item) => Math.round(num(item.taxSpecific) * (1 + num(item.taxRate) / 100));
   const montantTva = invoice && invoice.modeFacturation === 'normalisee'
     ? items.reduce((sum, item) => {
       const base = num(item.quantite) * num(item.prixUnitaire);
       const apiGross = Math.round(Math.round(num(item.prixUnitaire) * (1 + num(item.taxRate) / 100)) * num(item.quantite));
-      return sum + (apiGross - base);
+      return sum + (apiGross - base) + (specificGross(item) - num(item.taxSpecific));
     }, 0)
     : (totalHT * num(invoice && invoice.tva)) / 100;
   const totalTTCCalcule = invoice && invoice.modeFacturation === 'normalisee'
-    ? items.reduce((sum, item) => sum + Math.round(Math.round(num(item.prixUnitaire) * (1 + num(item.taxRate) / 100)) * num(item.quantite)), 0) + taxSpecific - remise
+    ? items.reduce((sum, item) => sum + Math.round(Math.round(num(item.prixUnitaire) * (1 + num(item.taxRate) / 100)) * num(item.quantite)), 0) + items.reduce((sum, item) => sum + specificGross(item), 0) - remise
     : totalHT + montantTva + taxSpecific;
   const fiscalTotal = fiscalTotalOf(invoice);
   const totalTTC = fiscalTotal !== null ? fiscalTotal : totalTTCCalcule;
